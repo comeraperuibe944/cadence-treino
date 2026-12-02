@@ -659,10 +659,10 @@
     }
   }
 
-  /* Monitor de Cadência Interativo estilo Smart Strength Machines */
+  /* Monitor de Cadência Interativo (tema claro, sem glow) */
   .media-tile.cadence-tile {
-    background: #161B22;
-    border-color: rgba(20, 22, 25, 0.18);
+    background: var(--surface);
+    border-color: var(--border);
     flex-direction: column;
     align-items: stretch;
     justify-content: space-between;
@@ -676,8 +676,8 @@
     justify-content: space-between;
     gap: 6px;
     padding: 6px 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--bg);
+    border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
   }
   .cad-phase-tag {
@@ -687,8 +687,8 @@
     text-transform: uppercase;
     padding: 2px 7px;
     border-radius: 999px;
-    background: rgba(21, 127, 92, 0.24);
-    color: #6EE7B7;
+    background: var(--accent-tint);
+    color: var(--accent);
     white-space: nowrap;
   }
   .cad-hud-right {
@@ -699,16 +699,16 @@
   .cad-score {
     font-size: 11px;
     font-weight: 700;
-    color: #E6EDF3;
+    color: var(--ink-1);
     white-space: nowrap;
   }
   .cad-pill-btn {
     height: 24px;
     padding: 0 7px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.08);
-    color: #F0F6FC;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-1);
     font-size: 10px;
     font-weight: 700;
     font-family: inherit;
@@ -718,7 +718,7 @@
     justify-content: center;
     gap: 3px;
   }
-  .cad-pill-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .cad-pill-btn:hover { background: var(--surface-sub); }
   .cad-pill-btn.active { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
   .cad-canvas-wrap {
     position: relative;
@@ -738,10 +738,10 @@
     justify-content: space-between;
     gap: 6px;
     padding: 5px 8px;
-    background: rgba(255, 255, 255, 0.03);
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: var(--bg);
+    border-top: 1px solid var(--divider);
     font-size: 10px;
-    color: #9CA3AF;
+    color: var(--ink-2);
     flex-shrink: 0;
   }
   .workout-top {
@@ -1209,7 +1209,7 @@
     <div style="min-width:0;flex:1;">
       <div style="font-size:11px;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="rb-label">Descanso</div>
       <div style="display:flex;align-items:baseline;gap:10px;">
-        <span class="mono" style="font-size:20px;font-weight:700;" id="rb-time">01:30</span>
+        <span class="mono" style="font-size:20px;font-weight:700;" id="rb-time">00:30</span>
         <span style="font-size:11px;opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="rb-tip">ATP-CP recuperando</span>
       </div>
     </div>
@@ -1377,7 +1377,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "15 reps",
         rir: "RIR 4 (aquecimento)",
-        restSec: 45,
+        restSec: 30,
         animKey: "band_pull_apart",
         muscles: ["rear_delts", "upper_back", "neck"],
         progressions: ["Banda fina pegada larga", "Pegada na largura dos ombros", "Pausa 2s aberto + queixo recolhido"],
@@ -1394,7 +1394,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "6–10 reps",
         rir: "RIR 2",
-        restSec: 90,
+        restSec: 30,
         animKey: "pullup",
         muscles: ["lats", "upper_back", "biceps", "forearms"],
         progressions: ["Banda pesada no joelho/pé", "Banda média no pé", "Negativas lentas 4s ou barra livre"],
@@ -1411,7 +1411,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "8–15 reps",
         rir: "RIR 1–2",
-        restSec: 90,
+        restSec: 30,
         animKey: "pushup",
         muscles: ["chest", "front_delts", "triceps", "abs"],
         progressions: ["Mãos elevadas (se < 6 reps)", "Flexão padrão no chão", "Flexão com Super Band nas costas"],
@@ -1428,7 +1428,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–15 reps",
         rir: "RIR 1–2",
-        restSec: 75,
+        restSec: 30,
         animKey: "band_row",
         muscles: ["upper_back", "lats", "rear_delts", "biceps"],
         progressions: ["Banda leve nos pés", "Banda média com pausa 1s", "Banda dobrada sob os pés"],
@@ -1445,7 +1445,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–18 reps",
         rir: "RIR 1",
-        restSec: 60,
+        restSec: 30,
         animKey: "lateral_raise",
         muscles: ["side_delts", "upper_back"],
         progressions: ["Unilateral leve", "Bilateral pisando no meio", "Bilateral com pausa 1s no topo"],
@@ -1462,7 +1462,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–15 reps",
         rir: "RIR 2",
-        restSec: 60,
+        restSec: 30,
         animKey: "face_pull",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Passo mais perto da porta", "Passo atrás p/ mais tensão", "Pausa 2s em rotação externa"],
@@ -1479,7 +1479,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–15 reps",
         rir: "RIR 1",
-        restSec: 60,
+        restSec: 30,
         animKey: "band_curl",
         muscles: ["biceps", "forearms"],
         progressions: ["1 pé na banda", "2 pés afastados na banda", "Banda dupla"],
@@ -1532,7 +1532,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–15 reps",
         rir: "RIR 2",
-        restSec: 90,
+        restSec: 30,
         animKey: "squat",
         muscles: ["quads", "glutes", "abs"],
         progressions: ["Peso corporal 3s descendo", "Super Band nos ombros", "Banda dupla ou pausa 2s embaixo"],
@@ -1549,7 +1549,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–15 reps",
         rir: "RIR 1–2",
-        restSec: 75,
+        restSec: 30,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings", "abs"],
         progressions: ["Sem banda com pausa 2s", "Super Band sobre o quadril", "Banda mais forte"],
@@ -1566,7 +1566,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "8–10 / lado",
         rir: "RIR 2",
-        restSec: 60,
+        restSec: 30,
         animKey: "dead_bug",
         muscles: ["abs"],
         progressions: ["Apenas pernas alternadas", "Braço e perna opostos lentos", "Segurando tensão leve na banda"],
@@ -1583,7 +1583,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–15 reps",
         rir: "RIR 2",
-        restSec: 90,
+        restSec: 30,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
         progressions: ["Banda leve nas pontas", "Banda dobrada sob os pés", "Banda pesada segurando baixo"],
@@ -1682,7 +1682,7 @@ const WORKOUT_PLAN = [
         durationSec: 36,
         targetLabel: "36s (12 × 3s)",
         rir: "Técnico",
-        restSec: 45,
+        restSec: 30,
         animKey: "chin_tuck",
         muscles: ["neck", "upper_back"],
         progressions: ["Costas na parede segurando 3s", "Segurando 5s por rep"],
@@ -1701,7 +1701,7 @@ const WORKOUT_PLAN = [
         durationSec: 30,
         targetLabel: "20–40s",
         rir: "Antes de soltar",
-        restSec: 60,
+        restSec: 30,
         animKey: "dead_hang",
         muscles: ["forearms", "lats", "upper_back"],
         progressions: ["Pés tocando leve no chão", "Suspensão total"],
@@ -1754,7 +1754,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12 reps",
         rir: "RIR 4",
-        restSec: 45,
+        restSec: 30,
         animKey: "face_pull",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Banda leve passo curto", "Pausa 2s aberto"],
@@ -1771,7 +1771,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "6–10 reps",
         rir: "RIR 1–2",
-        restSec: 90,
+        restSec: 30,
         animKey: "chinup",
         muscles: ["biceps", "lats", "forearms"],
         progressions: ["Banda pesada no pé", "Banda média", "Sem banda / negativas lentas"],
@@ -1788,7 +1788,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "8–14 reps",
         rir: "RIR 1–2",
-        restSec: 90,
+        restSec: 30,
         animKey: "decline_pushup",
         muscles: ["chest", "front_delts", "triceps", "abs"],
         progressions: ["Flexão padrão no chão", "Pés em degrau baixo", "Pés na cadeira (foco peito superior)"],
@@ -1805,7 +1805,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "15–20 reps",
         rir: "RIR 1–2",
-        restSec: 60,
+        restSec: 30,
         animKey: "band_pull_apart",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Pegada larga banda leve", "Pegada mais fechada + pausa", "Banda média"],
@@ -1822,7 +1822,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–18 reps",
         rir: "RIR 1",
-        restSec: 60,
+        restSec: 30,
         animKey: "lateral_raise",
         muscles: ["side_delts"],
         progressions: ["Unilateral", "Bilateral banda leve", "Pausa 1s no topo"],
@@ -1839,7 +1839,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–16 reps",
         rir: "RIR 1",
-        restSec: 60,
+        restSec: 30,
         animKey: "triceps_pushdown",
         muscles: ["triceps"],
         progressions: ["Banda leve 1 alça", "Banda média", "Banda dupla"],
@@ -1858,7 +1858,7 @@ const WORKOUT_PLAN = [
         durationSec: 30,
         targetLabel: "25–35s",
         rir: "Tensão máxima",
-        restSec: 60,
+        restSec: 30,
         animKey: "rkc_plank",
         muscles: ["abs", "glutes"],
         progressions: ["Prancha joelhos c/ retroversão", "Prancha padrão", "Prancha RKC puxando cotovelos rumo aos pés"],
@@ -1908,7 +1908,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "8–12 / perna",
         rir: "RIR 1–2",
-        restSec: 90,
+        restSec: 30,
         animKey: "bulgarian_split",
         muscles: ["quads", "glutes"],
         progressions: ["Apoio leve de mão na parede", "Livre com peso corporal", "Com Super Band nos ombros"],
@@ -1925,7 +1925,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–14 / lado",
         rir: "RIR 1–2",
-        restSec: 75,
+        restSec: 30,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings"],
         progressions: ["Bilateral c/ banda", "Unilateral livre", "Unilateral c/ banda"],
@@ -1942,7 +1942,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "12–15 reps",
         rir: "RIR 2",
-        restSec: 75,
+        restSec: 30,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
         progressions: ["Banda leve", "Banda dobrada sob os pés"],
@@ -1959,7 +1959,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "8–12 reps",
         rir: "RIR 1–2",
-        restSec: 75,
+        restSec: 30,
         animKey: "hanging_knee_raise",
         muscles: ["abs", "forearms"],
         progressions: ["No chão (reverse crunch)", "Na barra até 90°", "Na barra enrolando o cóccix p/ cima"],
@@ -1976,7 +1976,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "15–20 / lado",
         rir: "RIR 1",
-        restSec: 45,
+        restSec: 30,
         animKey: "calf_raise",
         muscles: ["calves"],
         progressions: ["Bilateral no chão", "Unilateral no chão", "No degrau com pausa 2s embaixo"],
@@ -2011,7 +2011,7 @@ const WORKOUT_PLAN = [
         durationSec: 180,
         targetLabel: "3 min leves",
         rir: "Leve",
-        restSec: 45,
+        restSec: 30,
         animKey: "jump_rope",
         muscles: ["calves", "forearms"],
         progressions: ["Passo alternado", "Pulo contínuo leve"],
@@ -2050,7 +2050,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10 reps lentas",
         rir: "Controle técnico",
-        restSec: 45,
+        restSec: 30,
         animKey: "wall_angels",
         muscles: ["upper_back", "rear_delts", "abs"],
         progressions: ["Pés a 20cm da parede", "Pés a 10cm mantendo lombar e mãos encostadas"],
@@ -2067,7 +2067,7 @@ const WORKOUT_PLAN = [
         repUnit: "reps",
         targetLabel: "10–12 reps",
         rir: "RIR 2",
-        restSec: 60,
+        restSec: 30,
         animKey: "scapular_pull",
         muscles: ["upper_back", "lats", "forearms"],
         progressions: ["Pé leve na cadeira", "Sem apoio (braços retos)", "Pausa 2s no topo"],
@@ -2182,7 +2182,7 @@ const MIN_PROTOCOL = {
   xp: 55,
   exercises: [
     { id: "min_1", name: "Band Pull-Apart", equip: "Super Band", sets: 2, reps: 15, repUnit: "reps", targetLabel: "2 × 15 reps", rir: "RIR 2", restSec: 30, animKey: "band_pull_apart", muscles: ["rear_delts", "upper_back"] },
-    { id: "min_2", name: "Flexão de Braço", equip: "Peso corporal", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × RIR 2", rir: "RIR 2", restSec: 45, animKey: "pushup", muscles: ["chest", "triceps", "abs"] },
+    { id: "min_2", name: "Flexão de Braço", equip: "Peso corporal", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × RIR 2", rir: "RIR 2", restSec: 30, animKey: "pushup", muscles: ["chest", "triceps", "abs"] },
     { id: "min_3", name: "Corda Contínua", equip: "Corda de pular", sets: 1, reps: 120, repUnit: "seg", mode: "timed", durationSec: 120, targetLabel: "2 minutos", rir: "Firme", restSec: 30, animKey: "jump_rope", muscles: ["calves", "quads"] }
   ]
 };
@@ -2495,6 +2495,11 @@ const EXERCISE_TEMPOS = {
   scapular_pull:      { con: 1.6, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave" }
 };
 
+function getRepCycleSec(animKey) {
+  const t = EXERCISE_TEMPOS[animKey] || EXERCISE_TEMPOS.band_pull_apart;
+  return (t.con || 1.5) + (t.hold || 0.5) + (t.ecc || 2.5) + (t.bot || 0.5);
+}
+
 const CadenceEngine = {
   canvas: null,
   ctx: null,
@@ -2506,12 +2511,10 @@ const CadenceEngine = {
   elapsed: 0,
   tutSec: 0,
   score: 0,
-  combo: 1,
   repCount: 0,
   targetReps: 10,
   lastPhase: "",
   collectedCoins: new Set(),
-  particles: [],
   floats: [],
   simHolding: false,
   simActive: false,
@@ -2521,12 +2524,23 @@ const CadenceEngine = {
   accuracyTotal: 0,
   lastTs: 0,
   keysBound: false,
-  completeTimerId: null,
+
+  getMaxDurationSec() {
+    const p = typeof APP !== "undefined" ? APP.player : null;
+    if (p && p.phase === "work" && p.mode === "reps") {
+      const cycle = getRepCycleSec(this.ex ? this.ex.animKey : "band_pull_apart");
+      return Math.max(1, (this.targetReps || p.repsVal || 10) * cycle);
+    }
+    return Math.max(1, (p && p.totalSec) || 30);
+  },
 
   sampleCurve(tSec, tempoOverride) {
     const pPhase = !tempoOverride && typeof APP !== "undefined" && APP.player ? APP.player.phase : "work";
     if (!tempoOverride && pPhase === "rest") {
-      return { y: 0.18 + 0.04 * Math.sin(tSec * 2), phase: "rest", repIdx: 0 };
+      return { y: 0.2 + 0.04 * Math.sin(tSec * 2), phase: "rest", repIdx: 0 };
+    }
+    if (!tempoOverride && pPhase === "prep") {
+      return { y: 0.25, phase: "prep", repIdx: 0 };
     }
     if (!tempoOverride && pPhase === "switch") {
       return { y: 0.5 + 0.14 * Math.sin(tSec * 5), phase: "switch", repIdx: 0 };
@@ -2573,30 +2587,39 @@ const CadenceEngine = {
     return { y: 0.0, phase: "bot", repIdx };
   },
 
-  getCoinsInWindow(tStart, tEnd) {
-    const pPhase = APP.player ? APP.player.phase : "work";
-    if (pPhase === "rest" || pPhase === "switch") return [];
-    const tempo = this.tempo || EXERCISE_TEMPOS.band_pull_apart;
+  getCoinsInWindow(tStart, tEnd, tempoOverride) {
+    const pPhase = !tempoOverride && typeof APP !== "undefined" && APP.player ? APP.player.phase : "work";
+    if (!tempoOverride && (pPhase === "rest" || pPhase === "switch" || pPhase === "prep" || pPhase === "done")) {
+      return [];
+    }
+    const tempo = tempoOverride || this.tempo || EXERCISE_TEMPOS.band_pull_apart;
+    const maxT = tempoOverride ? tEnd : this.getMaxDurationSec();
+    const cappedEnd = Math.min(tEnd, maxT);
+    if (cappedEnd < tStart) return [];
     const coins = [];
 
     if (tempo.kind === "isometric") {
-      const first = Math.max(1, Math.floor(tStart / 2.0));
-      const last = Math.ceil(tEnd / 2.0);
+      const first = Math.max(0, Math.floor((tStart - 2.0) / 4.0));
+      const last = Math.ceil((cappedEnd - 2.0) / 4.0);
       for (let i = first; i <= last; i++) {
-        const t = i * 2.0;
-        const s = this.sampleCurve(t, tempo);
-        coins.push({ id: `iso_${i}`, t, y: s.y, gold: i % 2 === 0, step: i });
+        const t = 2.0 + i * 4.0;
+        if (t >= tStart && t <= cappedEnd) {
+          const s = this.sampleCurve(t, tempo);
+          coins.push({ id: `iso_${i}`, t, y: s.y, gold: i % 2 === 0, step: i });
+        }
       }
       return coins;
     }
 
     if (tempo.kind === "rope") {
-      const first = Math.max(1, Math.floor(tStart * 2));
-      const last = Math.ceil(tEnd * 2);
+      const first = Math.max(0, Math.floor((tStart - 0.25) / 2.0));
+      const last = Math.ceil((cappedEnd - 0.25) / 2.0);
       for (let i = first; i <= last; i++) {
-        const t = i * 0.5 + 0.25;
-        const s = this.sampleCurve(t, tempo);
-        coins.push({ id: `rope_${i}`, t, y: s.y, gold: i % 4 === 0, step: i });
+        const t = i * 2.0 + 0.25;
+        if (t >= tStart && t <= cappedEnd) {
+          const s = this.sampleCurve(t, tempo);
+          coins.push({ id: `rope_${i}`, t, y: s.y, gold: i % 2 === 0, step: i });
+        }
       }
       return coins;
     }
@@ -2607,26 +2630,23 @@ const CadenceEngine = {
     const bot = tempo.bot || 0.5;
     const cycle = con + hold + ecc + bot;
     const firstRep = Math.max(0, Math.floor(tStart / cycle));
-    const lastRep = Math.ceil(tEnd / cycle);
-    const offsets = [
-      { dt: 0.42 * con, gold: false },
-      { dt: 0.85 * con, gold: false },
-      { dt: con + Math.min(hold * 0.5, 0.4), gold: true },
-      { dt: con + hold + 0.35 * ecc, gold: false },
-      { dt: con + hold + 0.72 * ecc, gold: false }
+    const lastRep = Math.ceil(cappedEnd / cycle);
+    const apexOffsets = [
+      { dt: con + Math.min(hold * 0.5, hold), gold: true },
+      { dt: con + hold + ecc, gold: false }
     ];
 
     for (let rep = firstRep; rep <= lastRep; rep++) {
-      for (let idx = 0; idx < offsets.length; idx++) {
-        const t = rep * cycle + offsets[idx].dt;
-        if (t >= tStart && t <= tEnd) {
+      for (let idx = 0; idx < apexOffsets.length; idx++) {
+        const t = rep * cycle + apexOffsets[idx].dt;
+        if (t >= tStart && t <= cappedEnd) {
           const s = this.sampleCurve(t, tempo);
           coins.push({
             id: `w_${rep}_${idx}`,
             t,
             y: s.y,
-            gold: offsets[idx].gold,
-            step: rep * offsets.length + idx
+            gold: apexOffsets[idx].gold,
+            step: rep * 2 + idx
           });
         }
       }
@@ -2675,9 +2695,9 @@ const CadenceEngine = {
           SoundEngine.ensure();
           this.downTs = Date.now();
           this.simHolding = true;
-          if (!this.running && APP.player.mode === "reps" && APP.player.phase === "work") {
+          if (!this.running) {
             cadenceTogglePlay();
-          } else if (this.running) {
+          } else {
             this.simActive = true;
           }
         }
@@ -2696,14 +2716,11 @@ const CadenceEngine = {
   },
 
   reset(keepZeroScore) {
-    clearTimeout(this.completeTimerId);
-    this.completeTimerId = null;
     this.elapsed = 0;
     this.tutSec = 0;
     this.repCount = 0;
     this.lastPhase = "";
     this.collectedCoins = new Set();
-    this.particles = [];
     this.floats = [];
     this.simHolding = false;
     this.simActive = false;
@@ -2713,7 +2730,6 @@ const CadenceEngine = {
     this.targetReps = (APP.player && APP.player.repsVal) || (this.ex && this.ex.reps) || 10;
     if (!keepZeroScore) {
       this.score = 0;
-      this.combo = 1;
     }
     this.updateHudDom();
     if (this.ctx) this.draw();
@@ -2724,10 +2740,6 @@ const CadenceEngine = {
     this.targetReps = p.repsVal || (this.ex && this.ex.reps) || 10;
     if (p.phase === "done") {
       this.stopLoopOnly();
-      this.updateHudDom();
-      return;
-    }
-    if (p.mode === "reps" && p.phase === "work") {
       this.updateHudDom();
       return;
     }
@@ -2744,6 +2756,7 @@ const CadenceEngine = {
     this.repCount = 0;
     this.lastPhase = "";
     this.collectedCoins = new Set();
+    this.floats = [];
     this.simActive = false;
     this.syncWithPlayer();
     if (this.ctx) this.draw();
@@ -2779,17 +2792,31 @@ const CadenceEngine = {
   },
 
   stop() {
-    clearTimeout(this.completeTimerId);
-    this.completeTimerId = null;
     this.simHolding = false;
     this.stopLoopOnly();
+  },
+
+  updateProgressUi(maxDur) {
+    const p = APP.player;
+    if (!p || p.mode !== "reps" || p.phase !== "work") return;
+    p.remainingSec = Math.max(0, Math.ceil((maxDur - this.elapsed) / this.speed));
+    const timeEl = document.getElementById("pl-time");
+    const ringEl = document.getElementById("pl-ring");
+    const repEl = document.getElementById("pl-rep-num");
+    if (timeEl) timeEl.textContent = formatTime(p.remainingSec);
+    if (repEl) repEl.textContent = `${Math.min(this.repCount, this.targetReps)}/${this.targetReps}`;
+    if (ringEl) {
+      const pct = maxDur > 0 ? Math.max(0, Math.min(1, (maxDur - this.elapsed) / maxDur)) : 0;
+      ringEl.setAttribute("stroke-dashoffset", String(PLAYER_RING_CIRC * (1 - pct)));
+    }
   },
 
   step(dt) {
     const prevElapsed = this.elapsed;
     const pPhase = APP.player ? APP.player.phase : "work";
-    const advanceSpeed = pPhase === "rest" || pPhase === "switch" ? 1.0 : this.speed;
-    this.elapsed += dt * advanceSpeed;
+    const maxDur = this.getMaxDurationSec();
+    const advanceSpeed = pPhase === "work" ? this.speed : 1.0;
+    this.elapsed = Math.min(maxDur, this.elapsed + dt * advanceSpeed);
 
     if (pPhase === "work") {
       this.tutSec += dt;
@@ -2828,82 +2855,58 @@ const CadenceEngine = {
         if (this.simActive && Math.abs(this.simY - c.y) > 0.28) {
           hit = false;
         }
-        const gained = hit ? (c.gold ? 20 : 10) * Math.min(this.combo, 5) : 5;
+        const gained = hit ? 10 : 5;
         this.score += gained;
         if (this.tempo.kind === "rope") {
           SoundEngine.playMetronomeTick(c.gold);
         } else {
           SoundEngine.playCoinPickup(c.step);
         }
-        this.spawnBurst(c.y, c.gold ? "#F59E0B" : (hit ? "#34D399" : "#9CA3AF"), hit ? `+${gained}` : "NO ALVO");
+        this.floats.push({
+          xFrac: 0.28,
+          yNorm: Math.min(0.88, Math.max(0.14, c.y + 0.08)),
+          text: hit ? "+10" : "+5",
+          life: 0.75,
+          color: hit ? "#157F5C" : "#8B909C"
+        });
         this.updateHudDom();
       }
     }
 
-    if (pPhase === "work" && this.tempo.kind === "wave" && curSample.repIdx > prevSample.repIdx) {
+    if (pPhase === "work" && this.tempo.kind === "wave" && curSample.repIdx > prevSample.repIdx && this.repCount < this.targetReps) {
       this.repCount++;
-      this.combo = Math.min(8, this.combo + 1);
-      if (APP.player.mode === "reps") {
-        if (this.repCount >= this.targetReps) {
-          SoundEngine.playComboBonus();
-          this.floats.push({ xFrac: 0.28, yNorm: 0.5, text: "SÉRIE OK", life: 1.0, color: "#6EE7B7" });
-          this.stopLoopOnly();
-          this.updateHudDom();
-          this.completeTimerId = setTimeout(() => {
-            if (APP.workoutActive && APP.player.mode === "reps" && APP.player.phase === "work") {
-              playerCompleteRepSet();
-            }
-          }, 650);
-          return;
-        } else if (this.repCount % 5 === 0) {
-          SoundEngine.playComboBonus();
-        } else {
-          SoundEngine.playPhaseCue("rep");
-        }
-      } else {
-        SoundEngine.playPhaseCue("rep");
+      if (this.repCount < this.targetReps) {
+        if (this.repCount % 5 === 0) SoundEngine.playComboBonus();
+        else SoundEngine.playPhaseCue("rep");
+        this.floats.push({ xFrac: 0.28, yNorm: 0.58, text: `REP ${this.repCount}`, life: 0.85, color: "#141619" });
+        this.updateHudDom();
       }
-      this.floats.push({ xFrac: 0.28, yNorm: 0.6, text: `REP ${this.repCount}`, life: 0.9, color: "#FFFFFF" });
-      this.updateHudDom();
     }
 
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const pt = this.particles[i];
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.life -= dt * 1.9;
-      if (pt.life <= 0) this.particles.splice(i, 1);
+    if (pPhase === "work" && APP.player.mode === "reps") {
+      this.updateProgressUi(maxDur);
+      if (this.elapsed >= maxDur - 1e-6 || this.repCount >= this.targetReps) {
+        this.elapsed = maxDur;
+        this.repCount = this.targetReps;
+        this.updateProgressUi(maxDur);
+        this.floats.push({ xFrac: 0.28, yNorm: 0.55, text: "SÉRIE OK", life: 1.0, color: "#157F5C" });
+        SoundEngine.playComboBonus();
+        this.stopLoopOnly();
+        playerCompleteRepSet();
+        return;
+      }
     }
+
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const fl = this.floats[i];
-      fl.yNorm += dt * 0.25;
-      fl.life -= dt * 1.25;
+      fl.yNorm += dt * 0.22;
+      fl.life -= dt * 1.3;
       if (fl.life <= 0) this.floats.splice(i, 1);
     }
 
     const tutEl = document.getElementById("cad-tut");
     if (tutEl) {
       tutEl.textContent = this.tempo.kind === "rope" ? `${Math.round(120 * this.speed)} BPM` : `TUT ${this.tutSec.toFixed(1)}s`;
-    }
-  },
-
-  spawnBurst(yNorm, color, label) {
-    for (let i = 0; i < 8; i++) {
-      const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-      const spd = 28 + Math.random() * 44;
-      this.particles.push({
-        xFrac: 0.28,
-        yNorm,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        life: 0.75,
-        color,
-        x: 0,
-        y: 0
-      });
-    }
-    if (label) {
-      this.floats.push({ xFrac: 0.28, yNorm: Math.min(0.9, yNorm + 0.08), text: label, life: 0.8, color });
     }
   },
 
@@ -2917,46 +2920,51 @@ const CadenceEngine = {
     const pPhase = APP.player ? APP.player.phase : "work";
     const cur = this.sampleCurve(this.elapsed);
     let badge = "PRONTO";
-    let cue = "Toque na onda para iniciar cadência";
-    let bg = "rgba(21, 127, 92, 0.24)";
-    let fg = "#6EE7B7";
+    let cue = "Toque para iniciar cadência";
+    let bg = "#EAF5F0";
+    let fg = "#157F5C";
 
     if (pPhase === "done") {
       badge = "CONCLUÍDO";
-      cue = "Série finalizada";
+      cue = "Avançando para o próximo";
+    } else if (pPhase === "prep") {
+      badge = APP.player.totalSec >= 15 ? "DESCANSO" : "PREPARE-SE";
+      cue = APP.player.totalSec >= 15 ? "Observe vídeo e postura antes de iniciar" : "Iniciando automaticamente";
+      bg = "#FEF7E6";
+      fg = "#B45309";
     } else if (pPhase === "rest") {
       badge = "DESCANSO";
-      cue = "Recupere ATP-CP e respiração";
-      bg = "rgba(100, 116, 139, 0.25)";
-      fg = "#CBD5E1";
+      cue = "Recupere 30s · Próxima série inicia só";
+      bg = "#F0F0EC";
+      fg = "#575B66";
     } else if (pPhase === "switch") {
       badge = "TROCAR LADO";
       cue = "Prepare o outro lado";
-      bg = "rgba(180, 83, 9, 0.28)";
-      fg = "#FCD34D";
+      bg = "#FEF7E6";
+      fg = "#B45309";
     } else if (this.running) {
       if (this.tempo && this.tempo.kind === "isometric") {
         badge = cur.phase === "hold" ? "INSPIRE" : "EXPIRE";
-        cue = "Mantenha postura · Segure para simular";
+        cue = "Respire na faixa · Segure para simular";
       } else if (this.tempo && this.tempo.kind === "rope") {
         badge = "RITMO";
         cue = `${Math.round(120 * this.speed)} saltos/min no ritmo`;
-        bg = "rgba(200, 90, 43, 0.28)";
-        fg = "#FDBA74";
+        bg = "#FDF1EB";
+        fg = "#C85A2B";
       } else if (cur.phase === "con") {
         badge = "SUBIR";
-        cue = `Subida controlada · ${(this.tempo.con / this.speed).toFixed(1)}s`;
+        cue = `Subida · ${(this.tempo.con / this.speed).toFixed(1)}s`;
       } else if (cur.phase === "hold") {
-        badge = "SEGURAR";
-        cue = `Pico isométrico · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
-        bg = "rgba(245, 158, 11, 0.22)";
-        fg = "#FCD34D";
+        badge = "PICO";
+        cue = `Segurar no ápice · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
+        bg = "#FEF7E6";
+        fg = "#B45309";
       } else if (cur.phase === "ecc") {
         badge = "DESCER";
         cue = `Excêntrica lenta · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
       } else {
         badge = "BASE";
-        cue = "Sem descanso relaxado no fundo";
+        cue = "Inicie próxima repetição sem relaxar";
       }
     }
 
@@ -2967,7 +2975,7 @@ const CadenceEngine = {
     }
     if (scoreEl) {
       const acc = this.simActive && this.accuracyTotal > 5 ? ` · ${Math.round((this.accuracyHits / this.accuracyTotal) * 100)}%` : "";
-      const repPart = APP.player.mode === "reps" ? `${this.repCount}/${this.targetReps} · ` : "";
+      const repPart = APP.player.mode === "reps" ? `${Math.min(this.repCount, this.targetReps)}/${this.targetReps} · ` : "";
       scoreEl.textContent = `${repPart}${this.score} pts${acc}`;
     }
     if (cueEl) cueEl.textContent = cue;
@@ -2998,33 +3006,33 @@ const CadenceEngine = {
     ctx.scale(dpr, dpr);
     const w = cssW;
     const h = cssH;
-    const padT = 16;
-    const padB = 16;
+    const padT = 18;
+    const padB = 18;
     const usableH = Math.max(30, h - padT - padB);
     const yToPx = (yNorm) => padT + (1 - yNorm) * usableH;
 
-    // 1. Dark monitor backdrop
-    ctx.fillStyle = "#161B22";
+    // 1. Light paper backdrop (anti-AI-slop, zero glow)
+    ctx.fillStyle = "#FAFAF8";
     ctx.fillRect(0, 0, w, h);
 
     const pPhase = APP.player ? APP.player.phase : "work";
     const isIso = this.tempo && this.tempo.kind === "isometric";
     const isRope = this.tempo && this.tempo.kind === "rope";
 
-    // Target peak / isometric zone highlight
-    ctx.fillStyle = "rgba(21, 127, 92, 0.12)";
-    if (isIso) {
+    // Subtle peak / corridor tint
+    ctx.fillStyle = "rgba(21, 127, 92, 0.06)";
+    if (isIso && pPhase === "work") {
       ctx.fillRect(0, yToPx(0.76), w, yToPx(0.4) - yToPx(0.76));
     } else if (!isRope && pPhase === "work") {
-      ctx.fillRect(0, padT - 4, w, usableH * 0.24);
+      ctx.fillRect(0, padT - 4, w, usableH * 0.22);
     }
 
-    // Horizontal dashed reference lines
+    // Horizontal guides + minimal range labels
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.strokeStyle = "#ECECE8";
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    for (const frac of [0.25, 0.5, 0.75]) {
+    for (const frac of [0.0, 0.5, 1.0]) {
       const ly = yToPx(frac);
       ctx.beginPath();
       ctx.moveTo(0, ly);
@@ -3032,152 +3040,169 @@ const CadenceEngine = {
       ctx.stroke();
     }
     ctx.restore();
+    ctx.fillStyle = "#8B909C";
+    ctx.font = "600 9px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("PICO", 6, padT - 5);
+    ctx.fillText("BASE", 6, h - 5);
 
     const WINDOW_SEC = isRope ? 4.0 : 8.0;
     const PACER_X = w * 0.28;
     const pxPerSec = w / WINDOW_SEC;
+    const maxDur = this.getMaxDurationSec();
     const tMin = Math.max(0, this.elapsed - PACER_X / pxPerSec);
-    const tMax = this.elapsed + (w - PACER_X) / pxPerSec;
+    const tMax = Math.min(maxDur, this.elapsed + (w - PACER_X) / pxPerSec);
 
-    // Vertical pacer plane line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    // Pacer cursor line
+    ctx.strokeStyle = "#E6E6E1";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(PACER_X, 6);
     ctx.lineTo(PACER_X, h - 6);
     ctx.stroke();
 
-    // 2. Wide translucent Smart Strength ribbon
+    // 2. Matte flat corridor ribbon & crisp trajectory line capped strictly at maxDur
     const ribbonColor =
-      pPhase === "rest" ? "rgba(148, 163, 184, 0.22)" :
-      pPhase === "switch" ? "rgba(245, 158, 11, 0.24)" :
-      isRope ? "rgba(200, 90, 43, 0.25)" :
-      "rgba(21, 127, 92, 0.26)";
+      pPhase === "rest" ? "#F0F0EC" :
+      pPhase === "switch" || pPhase === "prep" ? "#FEF7E6" :
+      isRope ? "#FDF1EB" :
+      "#EAF5F0";
     const guideColor =
-      pPhase === "rest" ? "#94A3B8" :
-      pPhase === "switch" ? "#F59E0B" :
-      isRope ? "#FB923C" :
-      "#34D399";
+      pPhase === "rest" ? "#8B909C" :
+      pPhase === "switch" || pPhase === "prep" ? "#B45309" :
+      isRope ? "#C85A2B" :
+      "#157F5C";
 
-    const samples = 88;
-    const buildCurvePath = () => {
+    const xMin = Math.max(0, PACER_X + (0 - this.elapsed) * pxPerSec);
+    const xMax = Math.min(w, PACER_X + (maxDur - this.elapsed) * pxPerSec);
+    if (xMax > xMin) {
+      const samples = 80;
+      const buildCurvePath = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const x = xMin + (i / samples) * (xMax - xMin);
+          const t = Math.min(maxDur, Math.max(0, this.elapsed + (x - PACER_X) / pxPerSec));
+          const py = yToPx(this.sampleCurve(t).y);
+          if (i === 0) ctx.moveTo(x, py);
+          else ctx.lineTo(x, py);
+        }
+      };
+
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = ribbonColor;
+      ctx.lineWidth = 14;
+      buildCurvePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = guideColor;
+      ctx.lineWidth = 2.2;
+      buildCurvePath();
+      ctx.stroke();
+    }
+
+    // Finish line marker ("FIM") so every game is visually finite
+    const xEnd = PACER_X + (maxDur - this.elapsed) * pxPerSec;
+    if (xEnd >= PACER_X - 4 && xEnd <= w + 4) {
+      ctx.save();
+      ctx.strokeStyle = guideColor;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      for (let i = 0; i <= samples; i++) {
-        const x = (i / samples) * w;
-        const t = this.elapsed + (x - PACER_X) / pxPerSec;
-        const py = t < 0 ? yToPx(this.sampleCurve(0).y) : yToPx(this.sampleCurve(t).y);
-        if (i === 0) ctx.moveTo(x, py);
-        else ctx.lineTo(x, py);
-      }
-    };
+      ctx.moveTo(xEnd, padT - 4);
+      ctx.lineTo(xEnd, h - padB + 4);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = guideColor;
+      ctx.font = "700 9px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = xEnd > w - 24 ? "right" : "center";
+      ctx.fillText("FIM", xEnd > w - 24 ? xEnd - 3 : xEnd, padT - 5);
+    }
 
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = ribbonColor;
-    ctx.lineWidth = 16;
-    buildCurvePath();
-    ctx.stroke();
-
-    ctx.strokeStyle = guideColor;
-    ctx.lineWidth = 2.6;
-    buildCurvePath();
-    ctx.stroke();
-
-    // 3. Collectible checkpoint coins along the wave
+    // 3. Apex-only checkpoint nodes (peak & trough extremes)
     const coins = this.getCoinsInWindow(tMin, tMax);
     for (const c of coins) {
       const cx = PACER_X + (c.t - this.elapsed) * pxPerSec;
       const cy = yToPx(c.y);
       const done = this.collectedCoins.has(c.id);
+      const nodeColor = c.gold ? "#B45309" : "#157F5C";
       if (done) {
-        ctx.fillStyle = "rgba(52, 211, 153, 0.26)";
+        ctx.fillStyle = nodeColor;
         ctx.beginPath();
-        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        ctx.fillStyle = c.gold ? "rgba(245, 158, 11, 0.25)" : "rgba(255, 255, 255, 0.16)";
+        ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.arc(cx, cy, c.gold ? 8 : 6, 0, Math.PI * 2);
+        ctx.arc(cx, cy, c.gold ? 4.8 : 4.0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = c.gold ? "#F59E0B" : "#F8FAFC";
-        ctx.beginPath();
-        ctx.arc(cx, cy, c.gold ? 4.4 : 3.4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.strokeStyle = nodeColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
     }
 
-    // 4. Burst particles & floats
-    for (const pt of this.particles) {
-      ctx.globalAlpha = Math.max(0, pt.life);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(PACER_X + pt.x, yToPx(pt.yNorm) + pt.y, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // 5. Pacer orb
+    // 4. Crisp solid pacer dot (zero glow halo)
     const cur = this.sampleCurve(this.elapsed);
     const orbY = yToPx(cur.y);
-    ctx.fillStyle = "rgba(52, 211, 153, 0.26)";
+    ctx.fillStyle = "#141619";
     ctx.beginPath();
-    ctx.arc(PACER_X, orbY, 12, 0, Math.PI * 2);
+    ctx.arc(PACER_X, orbY, 5.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#FFFFFF";
-    ctx.beginPath();
-    ctx.arc(PACER_X, orbY, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = guideColor;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // 6. Simulated User Effort Orb (when holding pointer or Spacebar)
+    // 5. Simulated user effort ring (when holding pointer or Space)
     if (this.simActive) {
       const sy = yToPx(this.simY);
       const inZone = Math.abs(this.simY - cur.y) <= 0.24;
-      ctx.strokeStyle = inZone ? "#10B981" : "#F59E0B";
-      ctx.lineWidth = 2;
+      const simColor = inZone ? "#157F5C" : "#C85A2B";
+      ctx.save();
+      ctx.strokeStyle = simColor;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(PACER_X, orbY);
       ctx.lineTo(PACER_X, sy);
       ctx.stroke();
+      ctx.restore();
 
-      ctx.fillStyle = inZone ? "rgba(16, 185, 129, 0.3)" : "rgba(245, 158, 11, 0.3)";
+      ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.arc(PACER_X, sy, 13, 0, Math.PI * 2);
+      ctx.arc(PACER_X, sy, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = inZone ? "#10B981" : "#F59E0B";
-      ctx.beginPath();
-      ctx.arc(PACER_X, sy, 6.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.strokeStyle = simColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
     }
 
-    // 7. Floating labels
+    // 6. Clean floating labels
     ctx.font = "700 10px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
     for (const fl of this.floats) {
       ctx.globalAlpha = Math.max(0, fl.life);
       ctx.fillStyle = fl.color;
-      ctx.fillText(fl.text, PACER_X, yToPx(fl.yNorm) - 12);
+      ctx.fillText(fl.text, PACER_X, yToPx(fl.yNorm) - 10);
     }
     ctx.globalAlpha = 1;
 
-    // 8. Paused hint pill over curve
+    // 7. Crisp light paused hint pill
     if (!this.running && pPhase === "work") {
-      const text = "Toque: iniciar  ·  Segure / Espaço: simular";
+      const text = "Toque: continuar · Segure: simular";
       ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
-      const tw = Math.min(w - 20, ctx.measureText(text).width + 20);
+      const tw = Math.min(w - 20, ctx.measureText(text).width + 18);
       const bx = (w - tw) / 2;
-      const by = h - 30;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      const by = h - 28;
+      ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
       if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, tw, 22, 11);
       else ctx.rect(bx, by, tw, 22);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.strokeStyle = "#E6E6E1";
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = "#F8FAFC";
+      ctx.fillStyle = "#575B66";
       ctx.textAlign = "center";
       ctx.fillText(text, w / 2, by + 14.5);
     }
@@ -3187,18 +3212,7 @@ const CadenceEngine = {
 };
 
 function cadenceTogglePlay() {
-  SoundEngine.ensure();
-  const p = APP.player;
-  if (p.mode !== "reps" || p.phase !== "work") {
-    playerTogglePlay();
-    return;
-  }
-  if (CadenceEngine.running) {
-    CadenceEngine.stopLoopOnly();
-  } else {
-    SoundEngine.playStartGo();
-    CadenceEngine.startLoop();
-  }
+  playerTogglePlay();
 }
 
 function cadenceCycleSpeed() {
@@ -3206,6 +3220,13 @@ function cadenceCycleSpeed() {
   const speeds = [0.8, 1.0, 1.2];
   const idx = speeds.findIndex(s => Math.abs(s - CadenceEngine.speed) < 0.05);
   CadenceEngine.speed = speeds[(idx + 1) % speeds.length];
+  const p = APP.player;
+  const ex = getCurrentActiveExercise();
+  if (p && p.mode === "reps" && p.phase === "work" && ex) {
+    const maxDur = CadenceEngine.getMaxDurationSec();
+    p.totalSec = Math.max(5, Math.ceil(maxDur / CadenceEngine.speed));
+    CadenceEngine.updateProgressUi(maxDur);
+  }
   CadenceEngine.updateHudDom();
 }
 
@@ -3479,7 +3500,7 @@ const APP = {
   restTimer: {
     active: false,
     paused: false,
-    totalSec: 90,
+    totalSec: 30,
     remainingSec: 0,
     label: "Descanso",
     factIdx: 0,
@@ -3935,37 +3956,63 @@ function getCurrentActiveExercise() {
   return (day && (day.exercises[APP.activeExIdx] || day.exercises[0])) || null;
 }
 
-function initExercisePlayer(ex) {
+function enterWorkPhase(ex, autoRun = true) {
+  const p = APP.player;
+  clearInterval(p.intervalId);
+  p.intervalId = null;
+  p.phase = "work";
+  p.running = Boolean(autoRun);
+
+  if (p.mode === "timed") {
+    p.totalSec = ex.durationSec || ex.reps || 30;
+    p.remainingSec = p.totalSec;
+    if (p.running) playerStartInterval();
+  } else if (p.mode === "interval") {
+    p.totalSec = ex.workSec || 30;
+    p.remainingSec = p.totalSec;
+    if (p.running) playerStartInterval();
+  } else {
+    const cycle = getRepCycleSec(ex.animKey);
+    p.totalSec = Math.max(5, Math.ceil((p.repsVal * cycle) / (CadenceEngine.speed || 1)));
+    p.remainingSec = p.totalSec;
+  }
+}
+
+function initExercisePlayer(ex, opts = {}) {
   clearPlayerTimers();
   if (!ex) return;
+  const prepSec = opts.prepSec !== undefined ? opts.prepSec : 3;
+  const autoStart = opts.autoStart !== undefined ? opts.autoStart : true;
   const mode = getExerciseMode(ex);
   const prevLog = APP.state.exerciseLogs[ex.id];
   const p = APP.player;
   p.exId = ex.id;
   p.mode = mode;
-  p.phase = "work";
   p.setIdx = 0;
-  p.running = false;
 
   if (mode === "timed") {
     p.totalSets = ex.sets || 1;
     p.perSide = Boolean(ex.perSide);
     p.side = p.perSide ? "left" : null;
-    p.totalSec = ex.durationSec || ex.reps || 30;
-    p.remainingSec = p.totalSec;
   } else if (mode === "interval") {
     p.totalSets = ex.rounds || 10;
     p.perSide = false;
     p.side = null;
-    p.totalSec = ex.workSec || 30;
-    p.remainingSec = p.totalSec;
   } else {
     p.totalSets = ex.sets || 3;
     p.perSide = false;
     p.side = null;
     p.repsVal = prevLog ? prevLog.lastReps : (ex.reps || 10);
-    p.totalSec = ex.restSec || 60;
-    p.remainingSec = p.totalSec;
+  }
+
+  if (prepSec > 0) {
+    p.phase = "prep";
+    p.totalSec = prepSec;
+    p.remainingSec = prepSec;
+    p.running = Boolean(autoStart);
+    if (p.running) playerStartInterval();
+  } else {
+    enterWorkPhase(ex, Boolean(autoStart));
   }
 }
 
@@ -3980,11 +4027,12 @@ function startActiveWorkout(exIdx = 0) {
   APP.workoutActive = true;
   APP.activeExIdx = exIdx;
   const ex = getCurrentActiveExercise();
-  initExercisePlayer(ex);
+  initExercisePlayer(ex, { prepSec: 3, autoStart: true });
   clearInterval(APP.workoutClockId);
   APP.workoutClockId = setInterval(() => {
     APP.workoutElapsedSec++;
   }, 1000);
+  SoundEngine.playStartGo();
   updateHeaderHUD();
   renderTreinoTab();
 }
@@ -4003,7 +4051,7 @@ function selectActiveExercise(idx) {
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   const bounded = Math.max(0, Math.min(day.exercises.length - 1, idx));
   APP.activeExIdx = bounded;
-  initExercisePlayer(day.exercises[bounded]);
+  initExercisePlayer(day.exercises[bounded], { prepSec: 3, autoStart: true });
   renderTreinoTab();
 }
 
@@ -4011,23 +4059,26 @@ function playerTogglePlay() {
   SoundEngine.ensure();
   const p = APP.player;
   if (p.phase === "done") {
-    advanceExerciseAuto();
-    return;
-  }
-  if (p.mode === "reps" && p.phase === "work") {
-    playerCompleteRepSet();
+    advanceExerciseAuto(30);
     return;
   }
   p.running = !p.running;
   if (p.running) {
     SoundEngine.playStartGo();
-    if (!p.intervalId) playerStartInterval();
+    if (p.mode === "reps" && p.phase === "work") {
+      clearInterval(p.intervalId);
+      p.intervalId = null;
+      CadenceEngine.startLoop();
+    } else {
+      if (!p.intervalId) playerStartInterval();
+      CadenceEngine.syncWithPlayer();
+    }
   } else {
     clearInterval(p.intervalId);
     p.intervalId = null;
+    CadenceEngine.syncWithPlayer();
   }
   renderPlayerPanel();
-  CadenceEngine.syncWithPlayer();
 }
 
 function playerReset() {
@@ -4038,7 +4089,9 @@ function playerReset() {
   p.intervalId = null;
   p.running = false;
   if (p.phase === "switch") p.totalSec = 5;
-  else if (p.phase === "rest") p.totalSec = p.mode === "interval" ? (ex.intervalRestSec || 30) : (ex.restSec || 60);
+  else if (p.phase === "rest") p.totalSec = p.mode === "interval" ? (ex.intervalRestSec || 30) : (ex.restSec || 30);
+  else if (p.phase === "prep") p.totalSec = p.totalSec || 3;
+  else if (p.mode === "reps") p.totalSec = Math.max(5, Math.ceil((p.repsVal * getRepCycleSec(ex.animKey)) / (CadenceEngine.speed || 1)));
   else p.totalSec = p.mode === "interval" ? (ex.workSec || 30) : (ex.durationSec || ex.reps || 30);
   p.remainingSec = p.totalSec;
   renderPlayerPanel();
@@ -4055,9 +4108,17 @@ function playerAdjustSec(delta) {
 
 function playerAdjustReps(delta) {
   SoundEngine.playUiTap();
-  APP.player.repsVal = Math.max(1, (APP.player.repsVal || 1) + delta);
+  const ex = getCurrentActiveExercise();
+  const p = APP.player;
+  p.repsVal = Math.max(1, (p.repsVal || 1) + delta);
+  if (p.mode === "reps" && p.phase === "work" && ex) {
+    const cycle = getRepCycleSec(ex.animKey);
+    p.totalSec = Math.max(5, Math.ceil((p.repsVal * cycle) / (CadenceEngine.speed || 1)));
+    p.remainingSec = p.totalSec;
+  }
   renderPlayerPanel();
   CadenceEngine.syncWithPlayer();
+  if (CadenceEngine.ctx) CadenceEngine.draw();
 }
 
 function recordSetDone(ex, setIdx, val) {
@@ -4074,6 +4135,7 @@ function recordSetDone(ex, setIdx, val) {
 
 function playerCompleteRepSet() {
   SoundEngine.ensure();
+  CadenceEngine.stopLoopOnly();
   const ex = getCurrentActiveExercise();
   if (!ex) return;
   const p = APP.player;
@@ -4081,7 +4143,7 @@ function playerCompleteRepSet() {
   if (p.setIdx + 1 < p.totalSets) {
     SoundEngine.playSetDone();
     p.phase = "rest";
-    p.totalSec = ex.restSec || 60;
+    p.totalSec = ex.restSec || 30;
     p.remainingSec = p.totalSec;
     p.running = true;
     playerStartInterval();
@@ -4092,11 +4154,11 @@ function playerCompleteRepSet() {
     p.phase = "done";
     p.running = false;
     clearPlayerTimers();
-    SoundEngine.playRestComplete();
+    SoundEngine.playComboBonus();
     renderPlayerPanel();
     updateStepDots();
     CadenceEngine.onPhaseChange();
-    p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(), 900);
+    p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
   }
 }
 
@@ -4104,6 +4166,14 @@ function onPlayerPhaseZero() {
   const ex = getCurrentActiveExercise();
   const p = APP.player;
   if (!ex) return;
+
+  if (p.phase === "prep") {
+    SoundEngine.playStartGo();
+    enterWorkPhase(ex, true);
+    renderPlayerPanel();
+    CadenceEngine.onPhaseChange();
+    return;
+  }
 
   if (p.mode === "timed") {
     if (p.phase === "work") {
@@ -4133,11 +4203,11 @@ function onPlayerPhaseZero() {
         p.phase = "done";
         p.running = false;
         clearPlayerTimers();
-        SoundEngine.playRestComplete();
+        SoundEngine.playComboBonus();
         renderPlayerPanel();
         updateStepDots();
         CadenceEngine.onPhaseChange();
-        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(), 1000);
+        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
       }
       return;
     }
@@ -4154,14 +4224,10 @@ function onPlayerPhaseZero() {
       return;
     }
     if (p.phase === "rest") {
-      SoundEngine.playRestComplete();
+      SoundEngine.playStartGo();
       p.setIdx++;
       p.side = p.perSide ? "left" : null;
-      p.phase = "work";
-      p.totalSec = ex.durationSec || ex.reps || 30;
-      p.remainingSec = p.totalSec;
-      p.running = true;
-      if (!p.intervalId) playerStartInterval();
+      enterWorkPhase(ex, true);
       renderPlayerPanel();
       CadenceEngine.onPhaseChange();
       return;
@@ -4184,22 +4250,18 @@ function onPlayerPhaseZero() {
         p.phase = "done";
         p.running = false;
         clearPlayerTimers();
-        SoundEngine.playRestComplete();
+        SoundEngine.playComboBonus();
         renderPlayerPanel();
         updateStepDots();
         CadenceEngine.onPhaseChange();
-        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(), 1000);
+        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
       }
       return;
     }
     if (p.phase === "rest") {
       SoundEngine.playRopePhase("work");
       p.setIdx++;
-      p.phase = "work";
-      p.totalSec = ex.workSec || 30;
-      p.remainingSec = p.totalSec;
-      p.running = true;
-      if (!p.intervalId) playerStartInterval();
+      enterWorkPhase(ex, true);
       renderPlayerPanel();
       CadenceEngine.onPhaseChange();
       return;
@@ -4207,14 +4269,9 @@ function onPlayerPhaseZero() {
   }
 
   if (p.mode === "reps" && p.phase === "rest") {
-    SoundEngine.playRestComplete();
-    clearInterval(p.intervalId);
-    p.intervalId = null;
+    SoundEngine.playStartGo();
     p.setIdx++;
-    p.phase = "work";
-    p.running = false;
-    p.totalSec = ex.restSec || 60;
-    p.remainingSec = p.totalSec;
+    enterWorkPhase(ex, true);
     renderPlayerPanel();
     CadenceEngine.onPhaseChange();
   }
@@ -4248,20 +4305,24 @@ function playerSkipPhase() {
   SoundEngine.ensure();
   const p = APP.player;
   if (p.phase === "done") {
-    advanceExerciseAuto();
+    advanceExerciseAuto(30);
+    return;
+  }
+  if (p.mode === "reps" && p.phase === "work") {
+    playerCompleteRepSet();
     return;
   }
   p.remainingSec = 0;
   onPlayerPhaseZero();
 }
 
-function advanceExerciseAuto() {
+function advanceExerciseAuto(transitionRestSec = 30) {
   CadenceEngine.stop();
   clearPlayerTimers();
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   if (APP.activeExIdx + 1 < day.exercises.length) {
     APP.activeExIdx++;
-    initExercisePlayer(day.exercises[APP.activeExIdx]);
+    initExercisePlayer(day.exercises[APP.activeExIdx], { prepSec: transitionRestSec, autoStart: true });
     renderTreinoTab();
   } else {
     finishWorkout();
@@ -4310,12 +4371,12 @@ function renderPlayerPanel() {
         <div style="width:34px;height:34px;border-radius:999px;background:var(--accent-tint);color:var(--accent);display:grid;place-items:center;flex-shrink:0;">${ICONS.check}</div>
         <div class="player-meta">
           <div style="font-size:14px;font-weight:700;line-height:1.2;">Concluído</div>
-          <div class="t-muted" style="font-size:11px;">Avançando...</div>
+          <div class="t-muted" style="font-size:11px;">Próximo em instantes...</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
-        <button class="btn btn-primary btn-sm" onclick="advanceExerciseAuto()">Próximo ${ICONS.chevronRight}</button>
+        <button class="btn btn-primary btn-sm" onclick="advanceExerciseAuto(30)">Próximo ${ICONS.chevronRight}</button>
       </div>
     `;
     return;
@@ -4323,34 +4384,52 @@ function renderPlayerPanel() {
 
   if (p.mode === "reps" && p.phase === "work") {
     host.classList.add("is-reps");
-    const prevLog = APP.state.exerciseLogs[ex.id];
+    const maxDur = CadenceEngine.getMaxDurationSec();
+    const pct = maxDur > 0 ? Math.max(0, Math.min(1, (maxDur - CadenceEngine.elapsed) / maxDur)) : 1;
+    const offset = PLAYER_RING_CIRC * (1 - pct);
     host.innerHTML = `
-      <div class="player-readout" style="flex-direction:column;align-items:flex-start;gap:4px;">
-        <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
-        <div class="t-muted" style="font-size:12px;">Série ${p.setIdx + 1}/${p.totalSets} · ${ex.targetLabel}</div>
-        <div class="t-muted" style="font-size:11px;">${prevLog ? `Ant: ${prevLog.lastReps}` : ex.rir}</div>
-      </div>
-      <div class="rep-stepper">
-        <button class="btn-circle-sm" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
-        <div style="text-align:center;">
-          <div class="rep-val num">${p.repsVal}</div>
-          <div class="t-muted" style="font-size:10px;line-height:1.1;">${ex.repUnit}</div>
+      <div class="player-readout">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="player-ring-wrap">
+            <svg viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
+              <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#157F5C" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.12s linear;"/>
+            </svg>
+            <span class="num" style="font-size:10px;font-weight:700;color:var(--ink-2);z-index:1;">${p.setIdx + 1}/${p.totalSets}</span>
+          </div>
+          <div class="player-meta">
+            <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
+            <div class="t-muted" style="font-weight:600;color:#157F5C;white-space:nowrap;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
+          </div>
         </div>
-        <button class="btn-circle-sm" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button class="btn-circle-sm" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
+          <span class="num" style="font-size:13px;font-weight:700;min-width:20px;text-align:center;">${p.repsVal}</span>
+          <button class="btn-circle-sm" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
+        </div>
       </div>
-      <button class="btn-circle-lg" onclick="playerCompleteRepSet()" aria-label="Concluir série">${ICONS.check}</button>
+
+      <div class="symbol-controls">
+        <button class="btn-circle-sm" onclick="playerReset()" aria-label="Reiniciar" title="Reiniciar">${ICONS.reset}</button>
+        <button class="btn-circle-lg" onclick="playerTogglePlay()" aria-label="${p.running ? 'Pausar' : 'Iniciar'}">
+          ${p.running ? ICONS.pause : ICONS.play}
+        </button>
+        <button class="btn-circle-sm" onclick="playerCompleteRepSet()" aria-label="Concluir série" title="Concluir série">${ICONS.check}</button>
+      </div>
     `;
     return;
   }
 
-  // Cronômetro circular compacto (para timed, interval e descanso de reps)
+  // Cronômetro circular compacto (prep, switch, rest, timed e interval)
   host.classList.add("is-timed");
   const pct = p.totalSec > 0 ? Math.max(0, Math.min(1, p.remainingSec / p.totalSec)) : 0;
   const offset = PLAYER_RING_CIRC * (1 - pct);
-  const strokeColor = p.phase === "rest" ? "#157F5C" : (p.phase === "switch" ? "#B45309" : (p.mode === "interval" ? "#C85A2B" : "#141619"));
+  const strokeColor = p.phase === "rest" ? "#157F5C" : (p.phase === "switch" || p.phase === "prep" ? "#B45309" : (p.mode === "interval" ? "#C85A2B" : "#141619"));
 
   let phaseTag = "";
-  if (p.mode === "interval") {
+  if (p.phase === "prep") {
+    phaseTag = p.totalSec >= 15 ? "Descanso · Próximo" : "Prepare-se";
+  } else if (p.mode === "interval") {
     phaseTag = p.phase === "work" ? `Round ${p.setIdx + 1}/${p.totalSets} · Pular` : `Round ${p.setIdx + 1}/${p.totalSets} · Pausa`;
   } else if (p.phase === "switch") {
     phaseTag = "Trocar lado";
@@ -5257,7 +5336,7 @@ function startRestTimer(seconds, label = "Descanso entre séries") {
 }
 
 function rtActionPause() {
-  if (!APP.restTimer.active) startRestTimer(90, "Descanso padrão");
+  if (!APP.restTimer.active) startRestTimer(30, "Descanso padrão");
   else {
     APP.restTimer.paused = !APP.restTimer.paused;
     updateTimerDisplays();
@@ -5266,7 +5345,7 @@ function rtActionPause() {
 
 function adjustRestTimer(delta) {
   if (!APP.restTimer.active) {
-    startRestTimer(Math.max(15, 60 + delta));
+    startRestTimer(Math.max(15, 30 + delta));
     return;
   }
   APP.restTimer.doneFlash = false;
@@ -5409,16 +5488,16 @@ function renderTimerSheet() {
           </svg>
           <div>
             <div class="t-muted">${rt.doneFlash ? 'Pronto' : (rt.active ? 'Descansando' : 'Parado')}</div>
-            <div class="mono" style="font-size:32px;font-weight:700;">${formatTime(rt.active ? rt.remainingSec : 90)}</div>
+            <div class="mono" style="font-size:32px;font-weight:700;">${formatTime(rt.active ? rt.remainingSec : 30)}</div>
           </div>
         </div>
       </div>
       <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;">
-        ${[45, 60, 75, 90, 120].map(s => `<button class="btn btn-sm" onclick="startRestTimer(${s}, 'Preset ${s}s')">${s}s</button>`).join("")}
+        ${[15, 20, 30, 45, 60].map(s => `<button class="btn btn-sm" onclick="startRestTimer(${s}, 'Preset ${s}s')">${s}s</button>`).join("")}
       </div>
       <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;">
         <button class="btn btn-sm" onclick="adjustRestTimer(-15)">-15s</button>
-        <button class="btn btn-primary btn-sm" onclick="rtActionPause()">${rt.active ? (rt.paused ? 'Retomar' : 'Pausar') : 'Iniciar 90s'}</button>
+        <button class="btn btn-primary btn-sm" onclick="rtActionPause()">${rt.active ? (rt.paused ? 'Retomar' : 'Pausar') : 'Iniciar 30s'}</button>
         <button class="btn btn-sm" onclick="adjustRestTimer(15)">+15s</button>
         <button class="btn btn-sm" onclick="stopRestTimer()">Zerar</button>
       </div>
