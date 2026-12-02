@@ -493,18 +493,6 @@
     display: block;
     background: #141619;
   }
-  .media-badge {
-    position: absolute;
-    left: 7px;
-    bottom: 7px;
-    font-size: 10px;
-    font-weight: 600;
-    color: #FFFFFF;
-    background: rgba(20, 22, 25, 0.72);
-    padding: 2px 8px;
-    border-radius: 999px;
-    pointer-events: none;
-  }
   .media-yt-link {
     position: absolute;
     top: 8px;
@@ -696,12 +684,6 @@
     align-items: center;
     gap: 5px;
   }
-  .cad-score {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ink-1);
-    white-space: nowrap;
-  }
   .cad-pill-btn {
     height: 24px;
     padding: 0 7px;
@@ -735,14 +717,19 @@
   .cad-footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 5px 8px;
+    padding: 6px 10px;
     background: var(--bg);
     border-top: 1px solid var(--divider);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--ink-2);
     flex-shrink: 0;
+  }
+  #cad-cue {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .workout-top {
     display: flex;
@@ -886,24 +873,32 @@
     height: 32px;
     flex-shrink: 0;
   }
-  .step-dots {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    overflow-x: auto;
-  }
-  .step-dot {
-    width: 8px;
-    height: 8px;
+  .workout-prog-track {
+    flex: 1;
+    height: 14px;
     border-radius: 999px;
-    background: var(--border);
-    border: none;
-    cursor: pointer;
-    padding: 0;
-    transition: all 0.15s ease;
+    background: #E9E9E4;
+    overflow: hidden;
+    position: relative;
   }
-  .step-dot.current { width: 20px; background: var(--ink-1); }
-  .step-dot.done { background: var(--accent); }
+  .workout-prog-fill {
+    height: 100%;
+    width: 18%;
+    border-radius: 999px;
+    background: var(--accent);
+    position: relative;
+    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .workout-prog-fill::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 3px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.34);
+  }
 
   /* Tabela de séries estilo Hevy / Strong */
   .set-table-head {
@@ -2509,8 +2504,6 @@ const CadenceEngine = {
   tempo: null,
   speed: 1.0,
   elapsed: 0,
-  tutSec: 0,
-  score: 0,
   repCount: 0,
   targetReps: 10,
   lastPhase: "",
@@ -2520,8 +2513,6 @@ const CadenceEngine = {
   simActive: false,
   simY: 0.1,
   downTs: 0,
-  accuracyHits: 0,
-  accuracyTotal: 0,
   lastTs: 0,
   keysBound: false,
 
@@ -2715,9 +2706,8 @@ const CadenceEngine = {
     this.syncWithPlayer();
   },
 
-  reset(keepZeroScore) {
+  reset() {
     this.elapsed = 0;
-    this.tutSec = 0;
     this.repCount = 0;
     this.lastPhase = "";
     this.collectedCoins = new Set();
@@ -2725,12 +2715,7 @@ const CadenceEngine = {
     this.simHolding = false;
     this.simActive = false;
     this.simY = 0.08;
-    this.accuracyHits = 0;
-    this.accuracyTotal = 0;
     this.targetReps = (APP.player && APP.player.repsVal) || (this.ex && this.ex.reps) || 10;
-    if (!keepZeroScore) {
-      this.score = 0;
-    }
     this.updateHudDom();
     if (this.ctx) this.draw();
   },
@@ -2809,6 +2794,7 @@ const CadenceEngine = {
       const pct = maxDur > 0 ? Math.max(0, Math.min(1, (maxDur - this.elapsed) / maxDur)) : 0;
       ringEl.setAttribute("stroke-dashoffset", String(PLAYER_RING_CIRC * (1 - pct)));
     }
+    updateWorkoutProgressBar();
   },
 
   step(dt) {
@@ -2817,10 +2803,6 @@ const CadenceEngine = {
     const maxDur = this.getMaxDurationSec();
     const advanceSpeed = pPhase === "work" ? this.speed : 1.0;
     this.elapsed = Math.min(maxDur, this.elapsed + dt * advanceSpeed);
-
-    if (pPhase === "work") {
-      this.tutSec += dt;
-    }
 
     if (this.simHolding) {
       this.simActive = true;
@@ -2840,36 +2822,15 @@ const CadenceEngine = {
       this.updateHudDom();
     }
 
-    if (this.simActive && pPhase === "work") {
-      this.accuracyTotal++;
-      if (Math.abs(this.simY - curSample.y) <= 0.24) {
-        this.accuracyHits++;
-      }
-    }
-
     const coins = this.getCoinsInWindow(prevElapsed - 0.05, this.elapsed + 0.02);
     for (const c of coins) {
       if (c.t <= this.elapsed && !this.collectedCoins.has(c.id)) {
         this.collectedCoins.add(c.id);
-        let hit = true;
-        if (this.simActive && Math.abs(this.simY - c.y) > 0.28) {
-          hit = false;
-        }
-        const gained = hit ? 10 : 5;
-        this.score += gained;
         if (this.tempo.kind === "rope") {
           SoundEngine.playMetronomeTick(c.gold);
         } else {
           SoundEngine.playCoinPickup(c.step);
         }
-        this.floats.push({
-          xFrac: 0.28,
-          yNorm: Math.min(0.88, Math.max(0.14, c.y + 0.08)),
-          text: hit ? "+10" : "+5",
-          life: 0.75,
-          color: hit ? "#157F5C" : "#8B909C"
-        });
-        this.updateHudDom();
       }
     }
 
@@ -2903,16 +2864,10 @@ const CadenceEngine = {
       fl.life -= dt * 1.3;
       if (fl.life <= 0) this.floats.splice(i, 1);
     }
-
-    const tutEl = document.getElementById("cad-tut");
-    if (tutEl) {
-      tutEl.textContent = this.tempo.kind === "rope" ? `${Math.round(120 * this.speed)} BPM` : `TUT ${this.tutSec.toFixed(1)}s`;
-    }
   },
 
   updateHudDom() {
     const phaseEl = document.getElementById("cad-phase");
-    const scoreEl = document.getElementById("cad-score");
     const cueEl = document.getElementById("cad-cue");
     const playEl = document.getElementById("cad-play-btn");
     const speedEl = document.getElementById("cad-speed-btn");
@@ -2955,16 +2910,16 @@ const CadenceEngine = {
         badge = "SUBIR";
         cue = `Subida · ${(this.tempo.con / this.speed).toFixed(1)}s`;
       } else if (cur.phase === "hold") {
-        badge = "PICO";
-        cue = `Segurar no ápice · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
+        badge = "SEGURAR";
+        cue = `Segure firme · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
         bg = "#FEF7E6";
         fg = "#B45309";
       } else if (cur.phase === "ecc") {
         badge = "DESCER";
         cue = `Excêntrica lenta · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
       } else {
-        badge = "BASE";
-        cue = "Inicie próxima repetição sem relaxar";
+        badge = "CONTROLE";
+        cue = "Prepare a próxima repetição";
       }
     }
 
@@ -2972,11 +2927,6 @@ const CadenceEngine = {
       phaseEl.textContent = badge;
       phaseEl.style.background = bg;
       phaseEl.style.color = fg;
-    }
-    if (scoreEl) {
-      const acc = this.simActive && this.accuracyTotal > 5 ? ` · ${Math.round((this.accuracyHits / this.accuracyTotal) * 100)}%` : "";
-      const repPart = APP.player.mode === "reps" ? `${Math.min(this.repCount, this.targetReps)}/${this.targetReps} · ` : "";
-      scoreEl.textContent = `${repPart}${this.score} pts${acc}`;
     }
     if (cueEl) cueEl.textContent = cue;
     if (playEl) {
@@ -3006,8 +2956,8 @@ const CadenceEngine = {
     ctx.scale(dpr, dpr);
     const w = cssW;
     const h = cssH;
-    const padT = 18;
-    const padB = 18;
+    const padT = 16;
+    const padB = 12;
     const usableH = Math.max(30, h - padT - padB);
     const yToPx = (yNorm) => padT + (1 - yNorm) * usableH;
 
@@ -3027,7 +2977,7 @@ const CadenceEngine = {
       ctx.fillRect(0, padT - 4, w, usableH * 0.22);
     }
 
-    // Horizontal guides + minimal range labels
+    // Horizontal guides
     ctx.save();
     ctx.strokeStyle = "#ECECE8";
     ctx.lineWidth = 1;
@@ -3040,11 +2990,6 @@ const CadenceEngine = {
       ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = "#8B909C";
-    ctx.font = "600 9px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("PICO", 6, padT - 5);
-    ctx.fillText("BASE", 6, h - 5);
 
     const WINDOW_SEC = isRope ? 4.0 : 8.0;
     const PACER_X = w * 0.28;
@@ -3238,13 +3183,11 @@ function renderWorkoutStage(ex) {
     ? `<div class="media-tile video-tile">
          <video class="demo-video" src="${videoUrl}" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture preload="auto" poster="https://i.ytimg.com/vi/${m.ytId}/hqdefault.jpg" aria-label="${m.ytTitle}"></video>
          <a class="media-yt-link" href="${ytWatch}" target="_blank" rel="noopener noreferrer" title="Abrir vídeo completo no YouTube" aria-label="Abrir vídeo completo no YouTube">${ICONS.external}</a>
-         <span class="media-badge">Vídeo · Loop</span>
        </div>`
     : `<div class="media-tile video-tile">
          <a class="yt-cover-card" href="${ytWatch}" target="_blank" rel="noopener noreferrer" title="${m.ytTitle}">
            <img src="https://i.ytimg.com/vi/${m.ytId}/hqdefault.jpg" alt="${m.ytTitle}" loading="lazy">
            <span class="yt-play-btn" aria-hidden="true">${ICONS.play}</span>
-           <span class="media-badge">Vídeo YouTube</span>
          </a>
        </div>`;
 
@@ -3252,13 +3195,11 @@ function renderWorkoutStage(ex) {
     ${videoTile}
     <div class="media-tile model-tile">
       <img class="gif-img" src="${m.gif}" alt="${m.ytTitle}" referrerpolicy="no-referrer" onerror="handleMediaImgError(this, '${m.ytId}')">
-      <span class="media-badge">Modelo 3D</span>
     </div>
     <div class="media-tile cadence-tile">
       <div class="cad-hud">
         <span class="cad-phase-tag" id="cad-phase">PRONTO</span>
         <div class="cad-hud-right">
-          <span class="cad-score num" id="cad-score">0 pts</span>
           <button class="cad-pill-btn num" id="cad-speed-btn" onclick="cadenceCycleSpeed()" aria-label="Velocidade da cadência">1.0x</button>
           <button class="cad-pill-btn" id="cad-play-btn" onclick="cadenceTogglePlay()" aria-label="Iniciar ou pausar cadência">${ICONS.play}</button>
         </div>
@@ -3268,7 +3209,6 @@ function renderWorkoutStage(ex) {
       </div>
       <div class="cad-footer">
         <span id="cad-cue">Toque na onda para iniciar cadência</span>
-        <span class="mono" id="cad-tut">TUT 0.0s</span>
       </div>
     </div>
   </div>`;
@@ -3282,13 +3222,11 @@ function renderDualMedia(animKey) {
     ? `<div class="media-tile video-tile">
          <video class="demo-video" src="${videoUrl}" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture preload="auto" poster="https://i.ytimg.com/vi/${m.ytId}/hqdefault.jpg" aria-label="${m.ytTitle}"></video>
          <a class="media-yt-link" href="${ytWatch}" target="_blank" rel="noopener noreferrer" title="Abrir vídeo completo no YouTube" aria-label="Abrir vídeo completo no YouTube">${ICONS.external}</a>
-         <span class="media-badge">Vídeo · Loop</span>
        </div>`
     : `<div class="media-tile video-tile">
          <a class="yt-cover-card" href="${ytWatch}" target="_blank" rel="noopener noreferrer" title="${m.ytTitle}">
            <img src="https://i.ytimg.com/vi/${m.ytId}/hqdefault.jpg" alt="${m.ytTitle}" loading="lazy">
            <span class="yt-play-btn" aria-hidden="true">${ICONS.play}</span>
-           <span class="media-badge">Vídeo YouTube</span>
          </a>
        </div>`;
 
@@ -3296,7 +3234,6 @@ function renderDualMedia(animKey) {
     ${videoTile}
     <div class="media-tile model-tile">
       <img class="gif-img" src="${m.gif}" alt="${m.ytTitle}" referrerpolicy="no-referrer" onerror="handleMediaImgError(this, '${m.ytId}')">
-      <span class="media-badge">Modelo 3D</span>
     </div>
   </div>`;
 }
@@ -4095,7 +4032,8 @@ function playerReset() {
   else p.totalSec = p.mode === "interval" ? (ex.workSec || 30) : (ex.durationSec || ex.reps || 30);
   p.remainingSec = p.totalSec;
   renderPlayerPanel();
-  CadenceEngine.reset(true);
+  CadenceEngine.reset();
+  updateWorkoutProgressBar();
 }
 
 function playerAdjustSec(delta) {
@@ -4148,7 +4086,7 @@ function playerCompleteRepSet() {
     p.running = true;
     playerStartInterval();
     renderPlayerPanel();
-    updateStepDots();
+    updateWorkoutProgressBar();
     CadenceEngine.onPhaseChange();
   } else {
     p.phase = "done";
@@ -4156,7 +4094,7 @@ function playerCompleteRepSet() {
     clearPlayerTimers();
     SoundEngine.playComboBonus();
     renderPlayerPanel();
-    updateStepDots();
+    updateWorkoutProgressBar();
     CadenceEngine.onPhaseChange();
     p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
   }
@@ -4171,6 +4109,7 @@ function onPlayerPhaseZero() {
     SoundEngine.playStartGo();
     enterWorkPhase(ex, true);
     renderPlayerPanel();
+    updateWorkoutProgressBar();
     CadenceEngine.onPhaseChange();
     return;
   }
@@ -4185,6 +4124,7 @@ function onPlayerPhaseZero() {
         p.running = true;
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
+        updateWorkoutProgressBar();
         CadenceEngine.onPhaseChange();
         return;
       }
@@ -4197,7 +4137,7 @@ function onPlayerPhaseZero() {
         p.running = true;
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
-        updateStepDots();
+        updateWorkoutProgressBar();
         CadenceEngine.onPhaseChange();
       } else {
         p.phase = "done";
@@ -4205,7 +4145,7 @@ function onPlayerPhaseZero() {
         clearPlayerTimers();
         SoundEngine.playComboBonus();
         renderPlayerPanel();
-        updateStepDots();
+        updateWorkoutProgressBar();
         CadenceEngine.onPhaseChange();
         p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
       }
@@ -4220,6 +4160,7 @@ function onPlayerPhaseZero() {
       p.running = true;
       if (!p.intervalId) playerStartInterval();
       renderPlayerPanel();
+      updateWorkoutProgressBar();
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4229,6 +4170,7 @@ function onPlayerPhaseZero() {
       p.side = p.perSide ? "left" : null;
       enterWorkPhase(ex, true);
       renderPlayerPanel();
+      updateWorkoutProgressBar();
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4244,6 +4186,7 @@ function onPlayerPhaseZero() {
         p.running = true;
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
+        updateWorkoutProgressBar();
         CadenceEngine.onPhaseChange();
       } else {
         recordSetDone(ex, 0, p.totalSets);
@@ -4252,7 +4195,7 @@ function onPlayerPhaseZero() {
         clearPlayerTimers();
         SoundEngine.playComboBonus();
         renderPlayerPanel();
-        updateStepDots();
+        updateWorkoutProgressBar();
         CadenceEngine.onPhaseChange();
         p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
       }
@@ -4263,6 +4206,7 @@ function onPlayerPhaseZero() {
       p.setIdx++;
       enterWorkPhase(ex, true);
       renderPlayerPanel();
+      updateWorkoutProgressBar();
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4273,6 +4217,7 @@ function onPlayerPhaseZero() {
     p.setIdx++;
     enterWorkPhase(ex, true);
     renderPlayerPanel();
+    updateWorkoutProgressBar();
     CadenceEngine.onPhaseChange();
   }
 }
@@ -4298,6 +4243,9 @@ function playerTick() {
   if (ringEl) {
     const pct = p.totalSec > 0 ? Math.max(0, Math.min(1, p.remainingSec / p.totalSec)) : 0;
     ringEl.setAttribute("stroke-dashoffset", String(PLAYER_RING_CIRC * (1 - pct)));
+  }
+  if (p.phase === "work") {
+    updateWorkoutProgressBar();
   }
 }
 
@@ -4343,13 +4291,60 @@ function isExerciseDone(ex) {
   return true;
 }
 
-function updateStepDots() {
-  const dotsWrap = document.getElementById("workout-step-dots");
-  if (!dotsWrap) return;
+function calcOptimisticWorkoutProgress() {
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
-  dotsWrap.innerHTML = day.exercises.map((item, idx) => `
-    <button class="step-dot ${idx === APP.activeExIdx ? 'current' : (isExerciseDone(item) ? 'done' : '')}" onclick="selectActiveExercise(${idx})" aria-label="Exercício ${idx + 1}"></button>
-  `).join("");
+  if (!day || !day.exercises || !day.exercises.length) return 18;
+  const totalWeight = day.exercises.length;
+  let completed = 0;
+  const p = APP.player;
+
+  day.exercises.forEach((ex, idx) => {
+    if (idx < APP.activeExIdx || isExerciseDone(ex)) {
+      completed += 1;
+    } else if (idx === APP.activeExIdx) {
+      const totalS = Math.max(1, (p && p.totalSets) || ex.sets || 1);
+      let exFrac = 0;
+      if (!p) {
+        exFrac = 0;
+      } else if (p.phase === "done") {
+        exFrac = 1;
+      } else if (p.phase === "rest") {
+        exFrac = Math.min(1, (p.setIdx + 1) / totalS);
+      } else if (p.phase === "switch") {
+        exFrac = Math.min(1, (p.setIdx + 0.5) / totalS);
+      } else if (p.phase === "work") {
+        let setFrac = 0;
+        if (p.mode === "reps") {
+          const maxDur = CadenceEngine.getMaxDurationSec();
+          setFrac = maxDur > 0 ? Math.min(0.98, CadenceEngine.elapsed / maxDur) : 0;
+        } else {
+          setFrac = p.totalSec > 0 ? Math.min(0.98, (p.totalSec - p.remainingSec) / p.totalSec) : 0;
+        }
+        if (p.perSide) {
+          setFrac = p.side === "right" ? 0.5 + 0.5 * setFrac : 0.5 * setFrac;
+        }
+        exFrac = Math.min(1, (p.setIdx + setFrac) / totalS);
+      } else {
+        exFrac = Math.min(1, p.setIdx / totalS);
+      }
+      completed += exFrac;
+    }
+  });
+
+  const raw = Math.max(0, Math.min(1, completed / totalWeight));
+  if (raw >= 0.999) return 100;
+  const curved = 18 + 81 * (1 - Math.pow(1 - raw, 2.65));
+  return Math.min(99, Math.round(curved * 10) / 10);
+}
+
+function updateWorkoutProgressBar() {
+  const fill = document.getElementById("workout-prog-fill");
+  const track = document.getElementById("workout-prog-track");
+  if (!fill) return;
+  const pct = calcOptimisticWorkoutProgress();
+  const widthStr = `${pct}%`;
+  if (fill.style.width !== widthStr) fill.style.width = widthStr;
+  if (track) track.setAttribute("aria-valuenow", String(Math.round(pct)));
 }
 
 function renderPlayerPanel() {
@@ -4560,7 +4555,7 @@ function renderTreinoTab() {
       <button class="icon-btn" onclick="exitActiveWorkout()" aria-label="Sair">${ICONS.chevronLeft}</button>
       <div style="flex:1;min-width:0;text-align:center;">
         <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}</div>
-        <div class="t-muted num">${APP.activeExIdx + 1}/${day.exercises.length} · ${ex.equip}</div>
+        <div class="t-muted">${ex.equip}</div>
       </div>
       <div style="display:flex;gap:6px;">
         <button class="icon-btn" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
@@ -4574,7 +4569,9 @@ function renderTreinoTab() {
 
     <div class="workout-bottom">
       <button class="icon-btn" style="width:32px;height:32px;${APP.activeExIdx === 0 ? 'opacity:0.35;' : ''}" ${APP.activeExIdx === 0 ? 'disabled' : ''} onclick="selectActiveExercise(${Math.max(0, APP.activeExIdx - 1)})" aria-label="Exercício anterior">${ICONS.chevronLeft}</button>
-      <div class="step-dots" id="workout-step-dots"></div>
+      <div class="workout-prog-track" id="workout-prog-track" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="18">
+        <div class="workout-prog-fill" id="workout-prog-fill"></div>
+      </div>
       ${APP.activeExIdx < day.exercises.length - 1
         ? `<button class="icon-btn" style="width:32px;height:32px;" onclick="selectActiveExercise(${APP.activeExIdx + 1})" aria-label="Próximo exercício">${ICONS.chevronRight}</button>`
         : `<button class="btn btn-primary btn-sm" onclick="finishWorkout()">${ICONS.check}</button>`}
@@ -4582,7 +4579,7 @@ function renderTreinoTab() {
   `;
 
   renderPlayerPanel();
-  updateStepDots();
+  updateWorkoutProgressBar();
   CadenceEngine.mount(ex);
   ensureEmbeddedVideosPlaying(el);
 }
