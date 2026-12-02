@@ -880,10 +880,14 @@
     background: #E9E9E4;
     overflow: hidden;
     position: relative;
+    transition: box-shadow 0.35s ease;
+  }
+  .workout-prog-track.prog-bump {
+    animation: progTrackGlow 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .workout-prog-fill {
     height: 100%;
-    width: 5%;
+    width: 0%;
     border-radius: 999px;
     background: var(--accent);
     position: relative;
@@ -905,12 +909,25 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.38) 50%, rgba(255, 255, 255, 0) 100%);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0) 100%);
     transform: translateX(-110%);
     pointer-events: none;
   }
+  .workout-prog-fill.prog-bump {
+    animation: progFillGlow 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .workout-prog-fill.prog-bump::before {
-    animation: progSheen 0.52s ease-out;
+    animation: progSheen 0.55s ease-out;
+  }
+  @keyframes progTrackGlow {
+    0% { box-shadow: 0 0 0 0 rgba(21, 127, 92, 0); }
+    35% { box-shadow: 0 0 11px 1px rgba(21, 127, 92, 0.42); }
+    100% { box-shadow: 0 0 0 0 rgba(21, 127, 92, 0); }
+  }
+  @keyframes progFillGlow {
+    0% { filter: brightness(1); }
+    35% { filter: brightness(1.18); }
+    100% { filter: brightness(1); }
   }
   @keyframes progSheen {
     0% { transform: translateX(-110%); }
@@ -2530,7 +2547,6 @@ const CadenceEngine = {
   simActive: false,
   simY: 0.1,
   downTs: 0,
-  progAccumSec: 0,
   lastTs: 0,
   keysBound: false,
 
@@ -2726,7 +2742,6 @@ const CadenceEngine = {
 
   reset() {
     this.elapsed = 0;
-    this.progAccumSec = 0;
     this.repCount = 0;
     this.lastPhase = "";
     this.collectedCoins = new Set();
@@ -2757,7 +2772,6 @@ const CadenceEngine = {
 
   onPhaseChange() {
     this.elapsed = 0;
-    this.progAccumSec = 0;
     this.repCount = 0;
     this.lastPhase = "";
     this.collectedCoins = new Set();
@@ -2838,9 +2852,6 @@ const CadenceEngine = {
       if (pPhase === "work" && this.tempo.kind === "wave") {
         SoundEngine.playPhaseCue(curSample.phase);
       }
-      if (pPhase === "work") {
-        updateWorkoutProgressBar(true);
-      }
       this.updateHudDom();
     }
 
@@ -2853,7 +2864,9 @@ const CadenceEngine = {
         } else {
           SoundEngine.playCoinPickup(c.step);
         }
-        updateWorkoutProgressBar(true);
+        if (pPhase === "work") {
+          updateWorkoutProgressBar(true);
+        }
       }
     }
 
@@ -2864,7 +2877,6 @@ const CadenceEngine = {
         else SoundEngine.playPhaseCue("rep");
         this.floats.push({ xFrac: 0.28, yNorm: 0.58, text: `REP ${this.repCount}`, life: 0.85, color: "#141619" });
         this.updateHudDom();
-        updateWorkoutProgressBar(true);
       }
     }
 
@@ -2880,12 +2892,6 @@ const CadenceEngine = {
         playerCompleteRepSet();
         return;
       }
-    }
-
-    this.progAccumSec += dt;
-    if (this.progAccumSec >= 0.4) {
-      this.progAccumSec = 0;
-      updateWorkoutProgressBar(false);
     }
 
     for (let i = this.floats.length - 1; i >= 0; i--) {
@@ -3449,7 +3455,7 @@ const APP = {
   workoutClockId: null,
   activeSheet: null, // null | 'timer' | 'exercise' | 'debrief' | 'min' | 'muscle' | 'profile'
   timerSheetTab: "rest", // 'rest' | 'rope' | 'sound'
-  lastProgPct: 5,
+  lastProgPct: 0,
   progBumpTimer: null,
   sessionDoneExIds: new Set(),
   player: {
@@ -3997,7 +4003,7 @@ function startActiveWorkout(exIdx = 0) {
   APP.workoutActive = true;
   APP.activeExIdx = exIdx;
   APP.sessionDoneExIds = new Set();
-  APP.lastProgPct = 5;
+  APP.lastProgPct = 0;
   const ex = getCurrentActiveExercise();
   initExercisePlayer(ex, { prepSec: 3, autoStart: true });
   clearInterval(APP.workoutClockId);
@@ -4145,7 +4151,7 @@ function onPlayerPhaseZero() {
     SoundEngine.playStartGo();
     enterWorkPhase(ex, true);
     renderPlayerPanel();
-    updateWorkoutProgressBar(true);
+    updateWorkoutProgressBar(false);
     CadenceEngine.onPhaseChange();
     return;
   }
@@ -4197,7 +4203,7 @@ function onPlayerPhaseZero() {
       p.running = true;
       if (!p.intervalId) playerStartInterval();
       renderPlayerPanel();
-      updateWorkoutProgressBar(true);
+      updateWorkoutProgressBar(false);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4207,7 +4213,7 @@ function onPlayerPhaseZero() {
       p.side = p.perSide ? "left" : null;
       enterWorkPhase(ex, true);
       renderPlayerPanel();
-      updateWorkoutProgressBar(true);
+      updateWorkoutProgressBar(false);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4244,7 +4250,7 @@ function onPlayerPhaseZero() {
       p.setIdx++;
       enterWorkPhase(ex, true);
       renderPlayerPanel();
-      updateWorkoutProgressBar(true);
+      updateWorkoutProgressBar(false);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4255,7 +4261,7 @@ function onPlayerPhaseZero() {
     p.setIdx++;
     enterWorkPhase(ex, true);
     renderPlayerPanel();
-    updateWorkoutProgressBar(true);
+    updateWorkoutProgressBar(false);
     CadenceEngine.onPhaseChange();
   }
 }
@@ -4282,7 +4288,6 @@ function playerTick() {
     const pct = p.totalSec > 0 ? Math.max(0, Math.min(1, p.remainingSec / p.totalSec)) : 0;
     ringEl.setAttribute("stroke-dashoffset", String(PLAYER_RING_CIRC * (1 - pct)));
   }
-  updateWorkoutProgressBar(false);
 }
 
 function playerSkipPhase() {
@@ -4329,11 +4334,10 @@ function isExerciseDone(ex) {
 
 function calcOptimisticWorkoutProgress() {
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
-  if (!day || !day.exercises || !day.exercises.length) return 5;
+  if (!day || !day.exercises || !day.exercises.length) return 0;
   const totalWeight = day.exercises.length;
   let completed = 0;
   const p = APP.player;
-  const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
   day.exercises.forEach((ex, idx) => {
     if (idx === APP.activeExIdx) {
@@ -4344,43 +4348,23 @@ function calcOptimisticWorkoutProgress() {
       } else if (p.phase === "done") {
         exFrac = 1;
       } else if (p.phase === "prep") {
-        const prepFrac = p.totalSec > 0 ? clamp01((p.totalSec - p.remainingSec) / p.totalSec) : 0;
-        exFrac = Math.min(1, (p.setIdx + 0.025 * prepFrac) / totalS);
-      } else if (p.phase === "work") {
-        let timeFrac = 0;
-        if (p.mode === "reps") {
-          const maxDur = CadenceEngine.getMaxDurationSec();
-          timeFrac = maxDur > 0 ? clamp01(CadenceEngine.elapsed / maxDur) : 0;
-        } else {
-          const secFrac = p.totalSec > 0 ? clamp01((p.totalSec - p.remainingSec) / p.totalSec) : 0;
-          let cadFrac = 0;
-          if (CadenceEngine.ex && CadenceEngine.ex.id === ex.id) {
-            const maxDur = CadenceEngine.getMaxDurationSec();
-            if (maxDur > 0) cadFrac = clamp01(CadenceEngine.elapsed / maxDur);
-          }
-          timeFrac = Math.max(secFrac, cadFrac);
-        }
-        const expectedCoins = Math.max(
-          1,
-          p.mode === "reps"
-            ? (p.repsVal || 10) * 2
-            : Math.floor((p.totalSec || 30) / (CadenceEngine.tempo && CadenceEngine.tempo.kind === "rope" ? 2 : 4))
-        );
-        const coinCount = CadenceEngine.ex && CadenceEngine.ex.id === ex.id && CadenceEngine.collectedCoins
-          ? CadenceEngine.collectedCoins.size
-          : 0;
-        const coinFrac = clamp01(coinCount / expectedCoins);
-        const rawWorkFrac = clamp01(timeFrac * 0.85 + coinFrac * 0.15);
-        const setFrac = p.perSide
-          ? (p.side === "right" ? 0.485 + 0.435 * rawWorkFrac : 0.025 + 0.435 * rawWorkFrac)
-          : (0.025 + 0.895 * rawWorkFrac);
-        exFrac = Math.min(1, (p.setIdx + setFrac) / totalS);
+        exFrac = Math.min(1, p.setIdx / totalS);
       } else if (p.phase === "switch") {
-        const swFrac = p.totalSec > 0 ? clamp01((p.totalSec - p.remainingSec) / p.totalSec) : 0;
-        exFrac = Math.min(1, (p.setIdx + 0.46 + 0.025 * swFrac) / totalS);
+        exFrac = Math.min(1, (p.setIdx + 0.5) / totalS);
       } else if (p.phase === "rest") {
-        const restFrac = p.totalSec > 0 ? clamp01((p.totalSec - p.remainingSec) / p.totalSec) : 0;
-        exFrac = Math.min(1, (p.setIdx + 0.92 + 0.08 * restFrac) / totalS);
+        exFrac = Math.min(1, (p.setIdx + 1) / totalS);
+      } else if (p.phase === "work") {
+        let workMileFrac = 0;
+        if (CadenceEngine.ex && CadenceEngine.ex.id === ex.id && CadenceEngine.collectedCoins && CadenceEngine.collectedCoins.size > 0) {
+          const maxDur = CadenceEngine.getMaxDurationSec();
+          const tempo = CadenceEngine.tempo || EXERCISE_TEMPOS[ex.animKey] || EXERCISE_TEMPOS.band_pull_apart;
+          const totalCoins = Math.max(1, CadenceEngine.getCoinsInWindow(0, maxDur, tempo).length);
+          workMileFrac = Math.min(0.95, (CadenceEngine.collectedCoins.size / totalCoins) * 0.95);
+        }
+        const setFrac = p.perSide
+          ? (p.side === "right" ? 0.5 + 0.5 * workMileFrac : 0.5 * workMileFrac)
+          : workMileFrac;
+        exFrac = Math.min(1, (p.setIdx + setFrac) / totalS);
       } else {
         exFrac = Math.min(1, p.setIdx / totalS);
       }
@@ -4391,8 +4375,9 @@ function calcOptimisticWorkoutProgress() {
   });
 
   const raw = Math.max(0, Math.min(1, completed / totalWeight));
+  if (raw <= 0) return 0;
   if (raw >= 0.999) return 100;
-  const curved = 5 + 94 * (1 - Math.pow(1 - raw, 1.55));
+  const curved = 100 * (1 - Math.pow(1 - raw, 1.35));
   return Math.min(99, Math.round(curved * 100) / 100);
 }
 
@@ -4400,20 +4385,29 @@ function updateWorkoutProgressBar(pulse = false) {
   const fill = document.getElementById("workout-prog-fill");
   const track = document.getElementById("workout-prog-track");
   if (!fill) return;
+  const prevPct = Number(APP.lastProgPct) || 0;
   const pct = calcOptimisticWorkoutProgress();
-  const widthStr = pct >= 100 ? "100%" : `${pct.toFixed(2)}%`;
-  const changed = fill.style.width !== widthStr;
-  if (changed) fill.style.width = widthStr;
+  const widthStr = pct <= 0 ? "0%" : (pct >= 100 ? "100%" : `${pct.toFixed(2)}%`);
+  if (fill.style.width !== widthStr) fill.style.width = widthStr;
   APP.lastProgPct = pct;
   if (track) track.setAttribute("aria-valuenow", String(Math.round(pct)));
-  if (pulse && changed && fill.classList) {
-    fill.classList.remove("prog-bump");
-    void fill.offsetWidth;
-    fill.classList.add("prog-bump");
+
+  if (pulse && pct > prevPct + 0.001) {
+    if (fill.classList) {
+      fill.classList.remove("prog-bump");
+      void fill.offsetWidth;
+      fill.classList.add("prog-bump");
+    }
+    if (track && track.classList) {
+      track.classList.remove("prog-bump");
+      void track.offsetWidth;
+      track.classList.add("prog-bump");
+    }
     clearTimeout(APP.progBumpTimer);
     APP.progBumpTimer = setTimeout(() => {
       if (fill && fill.classList) fill.classList.remove("prog-bump");
-    }, 540);
+      if (track && track.classList) track.classList.remove("prog-bump");
+    }, 660);
   }
 }
 
@@ -4620,6 +4614,9 @@ function renderTreinoTab() {
   if (!ex) return;
   if (APP.player.exId !== ex.id) initExercisePlayer(ex);
 
+  const prevPct = Number(APP.lastProgPct) || 0;
+  const initW = prevPct <= 0 ? "0%" : (prevPct >= 100 ? "100%" : `${prevPct.toFixed(2)}%`);
+
   el.innerHTML = `
     <div class="workout-top">
       <button class="icon-btn" onclick="exitActiveWorkout()" aria-label="Sair">${ICONS.chevronLeft}</button>
@@ -4639,8 +4636,8 @@ function renderTreinoTab() {
 
     <div class="workout-bottom">
       <button class="icon-btn" style="width:32px;height:32px;${APP.activeExIdx === 0 ? 'opacity:0.35;' : ''}" ${APP.activeExIdx === 0 ? 'disabled' : ''} onclick="selectActiveExercise(${Math.max(0, APP.activeExIdx - 1)})" aria-label="Exercício anterior">${ICONS.chevronLeft}</button>
-      <div class="workout-prog-track" id="workout-prog-track" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(APP.lastProgPct || 5)}">
-        <div class="workout-prog-fill" id="workout-prog-fill" style="width:${(APP.lastProgPct || 5).toFixed(2)}%;"></div>
+      <div class="workout-prog-track" id="workout-prog-track" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(prevPct)}">
+        <div class="workout-prog-fill" id="workout-prog-fill" style="width:${initW};"></div>
       </div>
       ${APP.activeExIdx < day.exercises.length - 1
         ? `<button class="icon-btn" style="width:32px;height:32px;" onclick="selectActiveExercise(${APP.activeExIdx + 1})" aria-label="Próximo exercício">${ICONS.chevronRight}</button>`
@@ -4650,8 +4647,8 @@ function renderTreinoTab() {
 
   renderPlayerPanel();
   const targetPct = calcOptimisticWorkoutProgress();
-  if (Math.abs(targetPct - (APP.lastProgPct || 5)) > 0.05 && typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => updateWorkoutProgressBar(true));
+  if (Math.abs(targetPct - prevPct) > 0.01 && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => updateWorkoutProgressBar(targetPct > prevPct));
   } else {
     updateWorkoutProgressBar(false);
   }
