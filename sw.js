@@ -1,4 +1,4 @@
-const CACHE_NAME = "cadence-pwa-v8";
+const CACHE_NAME = "cadence-pwa-v9";
 const CORE_ASSETS = [
   "./",
   "./index.html",
