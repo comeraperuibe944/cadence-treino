@@ -2923,8 +2923,8 @@ const CadenceEngine = {
       badge = "CONCLUÍDO";
       cue = "Avançando para o próximo";
     } else if (pPhase === "prep") {
-      badge = APP.player.totalSec >= 15 ? "DESCANSO" : "PREPARE-SE";
-      cue = APP.player.totalSec >= 15 ? "Observe vídeo e postura antes de iniciar" : "Iniciando automaticamente";
+      badge = APP.player.totalSec >= 15 ? "TROCA · 1 MIN" : "PREPARE-SE";
+      cue = APP.player.totalSec >= 15 ? "Descanse 1 min e prepare o próximo exercício" : "Iniciando automaticamente";
       bg = "#FEF7E6";
       fg = "#B45309";
     } else if (pPhase === "rest") {
@@ -4048,12 +4048,15 @@ function exitActiveWorkout() {
   renderTreinoTab();
 }
 
+const EXERCISE_TRANSITION_SEC = 60;
+
 function selectActiveExercise(idx) {
   CadenceEngine.stop();
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   const bounded = Math.max(0, Math.min(day.exercises.length - 1, idx));
+  const changed = bounded !== APP.activeExIdx;
   APP.activeExIdx = bounded;
-  initExercisePlayer(day.exercises[bounded], { prepSec: 3, autoStart: true });
+  initExercisePlayer(day.exercises[bounded], { prepSec: changed ? EXERCISE_TRANSITION_SEC : 3, autoStart: true });
   renderTreinoTab();
 }
 
@@ -4061,7 +4064,7 @@ function playerTogglePlay() {
   SoundEngine.ensure();
   const p = APP.player;
   if (p.phase === "done") {
-    advanceExerciseAuto(30);
+    advanceExerciseAuto(EXERCISE_TRANSITION_SEC);
     return;
   }
   p.running = !p.running;
@@ -4162,7 +4165,7 @@ function playerCompleteRepSet() {
     renderPlayerPanel();
     updateWorkoutProgressBar(true);
     CadenceEngine.onPhaseChange();
-    p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
+    p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
   }
 }
 
@@ -4214,7 +4217,7 @@ function onPlayerPhaseZero() {
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
         CadenceEngine.onPhaseChange();
-        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
+        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
       }
       return;
     }
@@ -4265,7 +4268,7 @@ function onPlayerPhaseZero() {
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
         CadenceEngine.onPhaseChange();
-        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(30), 700);
+        p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
       }
       return;
     }
@@ -4318,7 +4321,7 @@ function playerSkipPhase() {
   SoundEngine.ensure();
   const p = APP.player;
   if (p.phase === "done") {
-    advanceExerciseAuto(30);
+    advanceExerciseAuto(EXERCISE_TRANSITION_SEC);
     return;
   }
   if (p.mode === "reps" && p.phase === "work") {
@@ -4329,7 +4332,7 @@ function playerSkipPhase() {
   onPlayerPhaseZero();
 }
 
-function advanceExerciseAuto(transitionRestSec = 30) {
+function advanceExerciseAuto(transitionRestSec = EXERCISE_TRANSITION_SEC) {
   CadenceEngine.stop();
   clearPlayerTimers();
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
@@ -4459,7 +4462,7 @@ function renderPlayerPanel() {
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
-        <button class="btn btn-primary btn-sm" onclick="advanceExerciseAuto(30)">Próximo ${ICONS.chevronRight}</button>
+        <button class="btn btn-primary btn-sm" onclick="advanceExerciseAuto(${EXERCISE_TRANSITION_SEC})">Próximo ${ICONS.chevronRight}</button>
       </div>
     `;
     return;
@@ -4511,7 +4514,7 @@ function renderPlayerPanel() {
 
   let phaseTag = "";
   if (p.phase === "prep") {
-    phaseTag = p.totalSec >= 15 ? "Descanso · Próximo" : "Prepare-se";
+    phaseTag = p.totalSec >= 15 ? "Troca · Próximo exercício" : "Prepare-se";
   } else if (p.mode === "interval") {
     phaseTag = p.phase === "work" ? `Round ${p.setIdx + 1}/${p.totalSets} · Pular` : `Round ${p.setIdx + 1}/${p.totalSets} · Pausa`;
   } else if (p.phase === "switch") {
