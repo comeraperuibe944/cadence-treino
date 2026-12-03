@@ -671,17 +671,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 6px 8px;
+    padding: 7px 10px;
     background: var(--bg);
     border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
   }
   .cad-phase-tag {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-size: clamp(15px, 4.2vw, 22px);
+    font-weight: 800;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
-    padding: 2px 7px;
+    padding: 4px 12px;
     border-radius: 999px;
     background: var(--accent-tint);
     color: var(--accent);
@@ -690,16 +690,16 @@
   .cad-hud-right {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
   }
   .cad-pill-btn {
-    height: 24px;
-    padding: 0 7px;
+    height: 30px;
+    padding: 0 10px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--ink-1);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     font-family: inherit;
     cursor: pointer;
@@ -725,11 +725,12 @@
   .cad-footer {
     display: flex;
     align-items: center;
-    padding: 6px 10px;
+    padding: 7px 10px;
     background: var(--bg);
     border-top: 1px solid var(--divider);
-    font-size: 11px;
-    color: var(--ink-2);
+    font-size: clamp(13px, 3.3vw, 16px);
+    font-weight: 700;
+    color: var(--ink-1);
     flex-shrink: 0;
   }
   #cad-cue {
@@ -744,8 +745,26 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 36px;
+    min-height: 44px;
+    height: auto;
     flex-shrink: 0;
+  }
+  .workout-top .icon-btn { width: 40px; height: 40px; }
+  .workout-title {
+    font-size: clamp(17px, 4.6vw, 24px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workout-equip {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    line-height: 1.25;
   }
   .workout-howto {
     flex: 0 0 auto;
@@ -753,8 +772,8 @@
     border: 1px solid var(--border);
     border-left: 3.5px solid var(--accent);
     border-radius: 10px;
-    padding: 5px 10px;
-    font-size: 12px;
+    padding: 7px 11px;
+    font-size: clamp(13px, 3.5vw, 16px);
     font-weight: 600;
     line-height: 1.3;
     color: var(--ink-1);
@@ -782,8 +801,8 @@
   }
   .player-ring-wrap {
     position: relative;
-    width: 52px;
-    height: 52px;
+    width: 58px;
+    height: 58px;
     flex-shrink: 0;
     display: grid;
     place-items: center;
@@ -795,6 +814,12 @@
     height: 100%;
     transform: rotate(-90deg);
   }
+  .player-set-badge {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink-1);
+    z-index: 1;
+  }
   .player-meta {
     display: flex;
     flex-direction: column;
@@ -802,11 +827,17 @@
     min-width: 0;
   }
   .player-time-val {
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1;
+    font-size: clamp(34px, 9vw, 48px);
+    font-weight: 800;
+    line-height: 0.95;
     color: var(--ink-1);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+  }
+  .player-phase-label {
+    font-size: clamp(14px, 3.8vw, 18px);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
   }
   .symbol-controls {
     display: flex;
@@ -816,8 +847,8 @@
     flex-shrink: 0;
   }
   .btn-circle-lg {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 56px;
     flex-shrink: 0;
     border-radius: 999px;
     border: none;
@@ -833,8 +864,8 @@
   .btn-circle-lg.muscle { background: var(--muscle); }
   .btn-circle-lg.muscle:hover { filter: brightness(0.94); }
   .btn-circle-sm {
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
     flex-shrink: 0;
     border-radius: 999px;
     border: 1px solid var(--border);
@@ -843,8 +874,8 @@
     cursor: pointer;
     display: grid;
     place-items: center;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 800;
     font-family: inherit;
   }
   .btn-circle-sm:hover { background: var(--surface-sub); }
@@ -871,8 +902,9 @@
     .player-panel.is-timed .player-readout {
       justify-content: space-between;
     }
-    .player-ring-wrap { width: 42px; height: 42px; }
-    .player-time-val { font-size: 26px; }
+    .player-ring-wrap { width: 50px; height: 50px; }
+    .player-time-val { font-size: clamp(32px, 8.5vw, 44px); }
+    .btn-circle-lg { width: 52px; height: 52px; }
     .player-panel.is-reps {
       padding: 8px 12px;
       gap: 8px;
@@ -880,9 +912,9 @@
   }
   .side-pills { display: flex; gap: 6px; align-items: center; }
   .side-pill {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 4px 12px;
     border-radius: 999px;
     background: var(--surface-sub);
     color: var(--ink-3);
@@ -894,12 +926,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 32px;
+    height: 40px;
     flex-shrink: 0;
   }
+  .workout-bottom .icon-btn { width: 38px; height: 38px; }
   .workout-prog-track {
     flex: 1;
-    height: 14px;
+    height: 16px;
     border-radius: 999px;
     background: #E9E9E4;
     overflow: hidden;
@@ -2440,7 +2473,6 @@ const EXERCISE_MEDIA = {
   },
   scapular_pull: {
     gif: "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/traps/scapular-pull-up.gif",
-    thumb: "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@main/traps/scapular-pull-up.thumb.webp",
     ytId: "9M8ylnbriB0",
     ytTitle: "Simple Scap Pull-Up Tutorial",
     source: "Modelo 3D · ExerciseGymGifsDB"
@@ -3124,12 +3156,12 @@ const CadenceEngine = {
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.strokeStyle = ribbonColor;
-      ctx.lineWidth = 14;
+      ctx.lineWidth = 16;
       buildCurvePath();
       ctx.stroke();
 
       ctx.strokeStyle = guideColor;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 3;
       buildCurvePath();
       ctx.stroke();
     }
@@ -3139,7 +3171,7 @@ const CadenceEngine = {
     if (xEnd >= PACER_X - 4 && xEnd <= w + 4) {
       ctx.save();
       ctx.strokeStyle = guideColor;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(xEnd, padT - 4);
@@ -3147,9 +3179,9 @@ const CadenceEngine = {
       ctx.stroke();
       ctx.restore();
       ctx.fillStyle = guideColor;
-      ctx.font = "700 9px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = xEnd > w - 24 ? "right" : "center";
-      ctx.fillText("FIM", xEnd > w - 24 ? xEnd - 3 : xEnd, padT - 5);
+      ctx.font = "800 11px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = xEnd > w - 26 ? "right" : "center";
+      ctx.fillText("FIM", xEnd > w - 26 ? xEnd - 3 : xEnd, padT - 4);
     }
 
     // 3. Apex-only checkpoint nodes (peak & trough extremes)
@@ -3162,15 +3194,15 @@ const CadenceEngine = {
       if (done) {
         ctx.fillStyle = nodeColor;
         ctx.beginPath();
-        ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.arc(cx, cy, c.gold ? 4.8 : 4.0, 0, Math.PI * 2);
+        ctx.arc(cx, cy, c.gold ? 5.6 : 4.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = nodeColor;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       }
     }
@@ -3180,10 +3212,10 @@ const CadenceEngine = {
     const orbY = yToPx(cur.y);
     ctx.fillStyle = "#141619";
     ctx.beginPath();
-    ctx.arc(PACER_X, orbY, 5.5, 0, Math.PI * 2);
+    ctx.arc(PACER_X, orbY, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     // 5. Simulated user effort ring (when holding pointer or Space)
@@ -3203,7 +3235,7 @@ const CadenceEngine = {
 
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.arc(PACER_X, sy, 7, 0, Math.PI * 2);
+      ctx.arc(PACER_X, sy, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = simColor;
       ctx.lineWidth = 2.5;
@@ -3211,33 +3243,33 @@ const CadenceEngine = {
     }
 
     // 6. Clean floating labels
-    ctx.font = "700 10px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.font = "800 14px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
     for (const fl of this.floats) {
       ctx.globalAlpha = Math.max(0, fl.life);
       ctx.fillStyle = fl.color;
-      ctx.fillText(fl.text, PACER_X, yToPx(fl.yNorm) - 10);
+      ctx.fillText(fl.text, PACER_X, yToPx(fl.yNorm) - 12);
     }
     ctx.globalAlpha = 1;
 
     // 7. Crisp light paused hint pill
     if (!this.running && pPhase === "work") {
       const text = "Toque: continuar · Segure: simular";
-      ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
-      const tw = Math.min(w - 20, ctx.measureText(text).width + 18);
+      ctx.font = "700 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+      const tw = Math.min(w - 16, ctx.measureText(text).width + 20);
       const bx = (w - tw) / 2;
-      const by = h - 28;
+      const by = h - 30;
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, tw, 22, 11);
-      else ctx.rect(bx, by, tw, 22);
+      if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, tw, 24, 12);
+      else ctx.rect(bx, by, tw, 24);
       ctx.fill();
       ctx.strokeStyle = "#E6E6E1";
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = "#575B66";
       ctx.textAlign = "center";
-      ctx.fillText(text, w / 2, by + 14.5);
+      ctx.fillText(text, w / 2, by + 16);
     }
 
     ctx.restore();
@@ -4529,16 +4561,16 @@ function renderPlayerPanel() {
               <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
               <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#157F5C" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.12s linear;"/>
             </svg>
-            <span class="num" style="font-size:10px;font-weight:700;color:var(--ink-2);z-index:1;">${p.setIdx + 1}/${p.totalSets}</span>
+            <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
           </div>
           <div class="player-meta">
             <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
-            <div class="t-muted" style="font-weight:600;color:#157F5C;white-space:nowrap;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
+            <div class="player-phase-label" style="color:#157F5C;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           <button class="btn-circle-sm" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
-          <span class="num" style="font-size:13px;font-weight:700;min-width:20px;text-align:center;">${p.repsVal}</span>
+          <span class="num" style="font-size:17px;font-weight:800;min-width:24px;text-align:center;">${p.repsVal}</span>
           <button class="btn-circle-sm" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
         </div>
       </div>
@@ -4581,11 +4613,11 @@ function renderPlayerPanel() {
             <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
             <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="${strokeColor}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.25s linear;"/>
           </svg>
-          <span class="num" style="font-size:10px;font-weight:700;color:var(--ink-2);z-index:1;">${p.setIdx + 1}/${p.totalSets}</span>
+          <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
         </div>
         <div class="player-meta">
           <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
-          <div class="t-muted" style="font-weight:600;color:${strokeColor};white-space:nowrap;">${phaseTag}</div>
+          <div class="player-phase-label" style="color:${strokeColor};">${phaseTag}</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -4696,8 +4728,8 @@ function renderTreinoTab() {
     <div class="workout-top">
       <button class="icon-btn" onclick="exitActiveWorkout()" aria-label="Sair">${ICONS.chevronLeft}</button>
       <div style="flex:1;min-width:0;text-align:center;">
-        <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ex.name}</div>
-        <div class="t-muted">${ex.equip}</div>
+        <div class="workout-title">${ex.name}</div>
+        <div class="workout-equip">${ex.equip}</div>
       </div>
       <div style="display:flex;gap:6px;">
         <button class="icon-btn" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
@@ -4713,12 +4745,12 @@ function renderTreinoTab() {
     <div class="player-panel" id="player-panel"></div>
 
     <div class="workout-bottom">
-      <button class="icon-btn" style="width:32px;height:32px;${APP.activeExIdx === 0 ? 'opacity:0.35;' : ''}" ${APP.activeExIdx === 0 ? 'disabled' : ''} onclick="selectActiveExercise(${Math.max(0, APP.activeExIdx - 1)})" aria-label="Exercício anterior">${ICONS.chevronLeft}</button>
+      <button class="icon-btn" style="${APP.activeExIdx === 0 ? 'opacity:0.35;' : ''}" ${APP.activeExIdx === 0 ? 'disabled' : ''} onclick="selectActiveExercise(${Math.max(0, APP.activeExIdx - 1)})" aria-label="Exercício anterior">${ICONS.chevronLeft}</button>
       <div class="workout-prog-track" id="workout-prog-track" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(prevPct)}">
         <div class="workout-prog-fill" id="workout-prog-fill" style="width:${initW};"></div>
       </div>
       ${APP.activeExIdx < day.exercises.length - 1
-        ? `<button class="icon-btn" style="width:32px;height:32px;" onclick="selectActiveExercise(${APP.activeExIdx + 1})" aria-label="Próximo exercício">${ICONS.chevronRight}</button>`
+        ? `<button class="icon-btn" onclick="selectActiveExercise(${APP.activeExIdx + 1})" aria-label="Próximo exercício">${ICONS.chevronRight}</button>`
         : `<button class="btn btn-primary btn-sm" onclick="finishWorkout()">${ICONS.check}</button>`}
     </div>
   `;
