@@ -747,6 +747,22 @@
     height: 36px;
     flex-shrink: 0;
   }
+  .workout-howto {
+    flex: 0 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--accent);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink-1);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
   .player-panel {
     flex: 0 0 auto;
     background: var(--surface);
@@ -2501,31 +2517,59 @@ function ensureEmbeddedVideosPlaying(root) {
 }
 
 const EXERCISE_TEMPOS = {
-  band_pull_apart:    { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave" },
-  pullup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave" },
-  chinup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave" },
-  pushup:             { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave" },
-  decline_pushup:     { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave" },
-  band_row:           { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave" },
-  lateral_raise:      { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave" },
-  face_pull:          { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave" },
-  band_curl:          { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave" },
-  triceps_pushdown:   { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave" },
-  hip_flexor_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric" },
-  squat:              { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave" },
-  glute_bridge:       { con: 1.5, hold: 1.2, ecc: 2.8, bot: 0.5, kind: "wave" },
-  dead_bug:           { con: 1.8, hold: 1.2, ecc: 2.5, bot: 0.5, kind: "wave" },
-  rdl:                { con: 1.5, hold: 0.6, ecc: 3.0, bot: 0.5, kind: "wave" },
-  jump_rope:          { con: 0.25, hold: 0.0, ecc: 0.25, bot: 0.0, kind: "rope" },
-  chest_door_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric" },
-  chin_tuck:          { con: 1.8, hold: 1.8, ecc: 2.2, bot: 0.5, kind: "wave" },
-  dead_hang:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric" },
-  rkc_plank:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric" },
-  bulgarian_split:    { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave" },
-  hanging_knee_raise: { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave" },
-  calf_raise:         { con: 1.2, hold: 1.0, ecc: 2.5, bot: 0.5, kind: "wave" },
-  wall_angels:        { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave" },
-  scapular_pull:      { con: 1.6, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave" }
+  band_pull_apart:    { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "FECHAR", bot: "PREPARAR" } },
+  pullup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave", verbs: { con: "PUXAR", hold: "TOPO", ecc: "DESCER LENTO", bot: "PREPARAR" } },
+  chinup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave", verbs: { con: "PUXAR", hold: "TOPO", ecc: "DESCER LENTO", bot: "PREPARAR" } },
+  pushup:             { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
+  decline_pushup:     { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
+  band_row:           { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "PUXAR", hold: "APERTAR", ecc: "ESTENDER", bot: "PREPARAR" } },
+  lateral_raise:      { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
+  face_pull:          { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "VOLTAR", bot: "PREPARAR" } },
+  band_curl:          { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "PUXAR", hold: "CONTRAIR", ecc: "ESTENDER", bot: "PREPARAR" } },
+  triceps_pushdown:   { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
+  hip_flexor_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Glúteo de trás firme · avance leve o quadril" },
+  squat:              { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "AGACHAR", bot: "PAUSA" } },
+  glute_bridge:       { con: 1.5, hold: 1.2, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "ELEVAR", hold: "APERTAR", ecc: "DESCER", bot: "TOCAR LEVE" } },
+  dead_bug:           { con: 1.8, hold: 1.2, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ESTENDER", hold: "SEGURAR", ecc: "VOLTAR", bot: "TROCAR LADO" } },
+  rdl:                { con: 1.5, hold: 0.6, ecc: 3.0, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "ALINHAR", ecc: "INCLINAR", bot: "ALONGAR" } },
+  jump_rope:          { con: 0.25, hold: 0.0, ecc: 0.25, bot: 0.0, kind: "rope", ropeCue: "Saltos baixos girando pelos punhos" },
+  chest_door_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Peito aberto no batente sem girar lombar" },
+  chin_tuck:          { con: 1.8, hold: 1.8, ecc: 2.2, bot: 0.5, kind: "wave", verbs: { con: "RECOLHER", hold: "SEGURAR", ecc: "RELAXAR", bot: "PREPARAR" } },
+  dead_hang:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Ombros soltos · pegada firme na barra" },
+  rkc_plank:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Contraia glúteos e abdômen · respire lento" },
+  bulgarian_split:    { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "AGACHAR", bot: "PAUSA" } },
+  hanging_knee_raise: { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "ELEVAR", hold: "ENROLAR", ecc: "DESCER", bot: "CONTROLAR" } },
+  calf_raise:         { con: 1.2, hold: 1.0, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "DESCER", bot: "ALONGAR" } },
+  wall_angels:        { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "SUBIR BRAÇOS", hold: "ESTENDER", ecc: "BAIXAR BRAÇOS", bot: "COLAR COSTAS" } },
+  scapular_pull:      { con: 1.6, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "PUXAR OMBROS", hold: "SEGURAR", ecc: "SOLTAR", bot: "PREPARAR" } }
+};
+
+const EXERCISE_HOWTO = {
+  band_pull_apart:    "Mini Band nas mãos/punhos: abra os braços na altura do peito juntando as escápulas.",
+  pullup:             "Palmas p/ frente na barra: suba com apoio da cadeira e desça freando em 4s.",
+  chinup:             "Palmas viradas p/ você na barra: suba o queixo acima da barra e desça em 4s.",
+  pushup:             "Mãos no chão, corpo reto: desça o peito quase até o chão e empurre firme.",
+  decline_pushup:     "Pés na cadeira/sofá, corpo reto: desça o peito controlado e empurre firme.",
+  band_row:           "Segure o batente da porta (ou toalha), incline o corpo atrás e puxe o peito à frente.",
+  lateral_raise:      "Quadril alto em V invertido: desça a cabeça à frente das mãos e empurre p/ cima.",
+  face_pull:          "Mini Band nos punhos, cotovelos a 90°: abra as mãos para fora sem erguer ombros.",
+  band_curl:          "Sentado, Mini Band sob o pé e cotovelo na coxa: puxe a mão até o ombro e controle.",
+  triceps_pushdown:   "Mãos juntas em triângulo sob o peito: desça com cotovelos para trás e empurre.",
+  hip_flexor_stretch: "Um joelho no chão: aperte o glúteo de trás e avance o quadril alongando a virilha.",
+  squat:              "Mini Band acima dos joelhos: empurre joelhos p/ fora, agache em 3s e suba firme.",
+  glute_bridge:       "Deitado com Mini Band acima dos joelhos: empurre pelos calcanhares e aperte o glúteo.",
+  dead_bug:           "Deitado, lombar colada no chão: estenda braço e perna opostos soltando o ar.",
+  rdl:                "Em uma perna só: incline o tronco reto à frente jogando a outra perna para trás.",
+  jump_rope:          "Saltos baixos (2–3 cm) na ponta dos pés, girando a corda só pelos punhos.",
+  chest_door_stretch: "Antebraço no batente da porta: dê um passo à frente abrindo o peito sem girar.",
+  chin_tuck:          "Costas na parede: deslize o queixo reto para trás encostando a nuca na parede.",
+  dead_hang:          "Pendure-se com braços esticados, relaxe os ombros e respire fundo.",
+  rkc_plank:          "Prancha nos antebraços: contraia forte glúteos e abdômen puxando cotovelos p/ os pés.",
+  bulgarian_split:    "Pé de trás no sofá: desça o joelho traseiro rumo ao chão mantendo o tronco firme.",
+  hanging_knee_raise: "Pendurado na barra: puxe os joelhos ao peito enrolando o quadril sem balançar.",
+  calf_raise:         "Ponta de um pé no degrau: desça o calcanhar bem baixo, pause e suba no máximo.",
+  wall_angels:        "Costas e lombar na parede: deslize os braços em Y para cima sem descolar as mãos.",
+  scapular_pull:      "Pendurado com braços retos: puxe só os ombros para baixo longe das orelhas."
 };
 
 function getRepCycleSec(animKey) {
@@ -2938,28 +2982,32 @@ const CadenceEngine = {
       bg = "#FEF7E6";
       fg = "#B45309";
     } else if (this.running) {
+      const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
       if (this.tempo && this.tempo.kind === "isometric") {
         badge = cur.phase === "hold" ? "INSPIRE" : "EXPIRE";
-        cue = "Respire na faixa · Segure para simular";
+        cue = this.tempo.isoCue || "Respire na faixa · Segure para simular";
       } else if (this.tempo && this.tempo.kind === "rope") {
         badge = "RITMO";
-        cue = `${Math.round(120 * this.speed)} saltos/min no ritmo`;
+        cue = `${Math.round(120 * this.speed)} saltos/min · ${this.tempo.ropeCue || "No ritmo"}`;
         bg = "#FDF1EB";
         fg = "#C85A2B";
-      } else if (cur.phase === "con") {
-        badge = "SUBIR";
-        cue = `Subida · ${(this.tempo.con / this.speed).toFixed(1)}s`;
-      } else if (cur.phase === "hold") {
-        badge = "SEGURAR";
-        cue = `Segure firme · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
-        bg = "#FEF7E6";
-        fg = "#B45309";
-      } else if (cur.phase === "ecc") {
-        badge = "DESCER";
-        cue = `Excêntrica lenta · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
       } else {
-        badge = "CONTROLE";
-        cue = "Prepare a próxima repetição";
+        const v = (this.tempo && this.tempo.verbs) || { con: "MOVER", hold: "SEGURAR", ecc: "VOLTAR", bot: "PREPARAR" };
+        if (cur.phase === "con") {
+          badge = v.con;
+          cue = `${cap(v.con)} · ${(this.tempo.con / this.speed).toFixed(1)}s`;
+        } else if (cur.phase === "hold") {
+          badge = v.hold;
+          cue = `${cap(v.hold)} firme · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
+          bg = "#FEF7E6";
+          fg = "#B45309";
+        } else if (cur.phase === "ecc") {
+          badge = v.ecc;
+          cue = `${v.ecc.includes("LENTO") ? cap(v.ecc) : cap(v.ecc) + " controlado"} · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
+        } else {
+          badge = v.bot;
+          cue = `${cap(v.bot)} p/ próxima rep`;
+        }
       }
     }
 
@@ -4657,6 +4705,8 @@ function renderTreinoTab() {
         <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
       </div>
     </div>
+
+    <div class="workout-howto" id="workout-howto">${EXERCISE_HOWTO[ex.animKey] || (ex.cues && ex.cues[0]) || ""}</div>
 
     ${renderWorkoutStage(ex)}
 
