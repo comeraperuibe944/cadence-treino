@@ -2,6 +2,7 @@
   "name": "Cadence — Treino em Casa",
   "short_name": "Cadence",
   "description": "Treino em casa baseado em evidências com cadência interativa e vídeos offline.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

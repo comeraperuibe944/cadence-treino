@@ -3446,6 +3446,13 @@ function renderBodyMuscleMapSVG(activeMap) {
 
 const STORAGE_KEY = "biofit_cadu_v2";
 const LEGACY_KEY = "biofit_cadu_v1";
+const STORAGE_BACKUP_KEY = "biofit_cadu_v2_bak";
+const IDB_NAME = "cadence_user_db";
+const IDB_STORE = "state";
+const IDB_RECORD_KEY = "primary";
+const USER_DATA_CACHE = "cadence-user-data-v1";
+const USER_DATA_CACHE_URL = "./__cadence_user_state__.json";
+let STORAGE_HYDRATED = false;
 
 function todayISO() {
   const d = new Date();
@@ -3472,6 +3479,8 @@ function getRealWeekdayIndex() {
 
 function defaultState() {
   return {
+    schemaVersion: 3,
+    updatedAt: 0,
     profile: {
       heightCm: 160,
       weightKg: 59,
@@ -3494,39 +3503,380 @@ function defaultState() {
     proteinBuilder: { date: todayISO(), counts: {} },
     soundProfile: "sci",
     muted: false,
+    flipped: false,
     postureView: "current",
     domsSliderHour: 24,
     domsTriageChoice: null,
-    quoteIndex: 0
+    quoteIndex: 0,
+    activeSession: null
   };
 }
 
-function loadState() {
+function isActiveSessionFresh(snap) {
+  if (!snap || typeof snap !== "object") return false;
+  if (typeof snap.dayIdx !== "number" || snap.dayIdx < 0 || snap.dayIdx >= WORKOUT_PLAN.length) return false;
+  const savedAt = Number(snap.savedAt) || 0;
+  return snap.date === todayISO() || (savedAt > 0 && Date.now() - savedAt < 24 * 3600 * 1000);
+}
+
+function normalizeState(parsed) {
+  const def = defaultState();
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return def;
+  const today = todayISO();
+  const history = Array.isArray(parsed.history) ? parsed.history.filter(h => h && typeof h === "object") : [];
+  const measurements = Array.isArray(parsed.measurements) && parsed.measurements.length
+    ? parsed.measurements.filter(m => m && typeof m === "object")
+    : def.measurements;
+  const unlockedBadges = Array.isArray(parsed.unlockedBadges) ? Array.from(new Set(parsed.unlockedBadges)) : [];
+  const exerciseLogs = parsed.exerciseLogs && typeof parsed.exerciseLogs === "object" && !Array.isArray(parsed.exerciseLogs)
+    ? { ...parsed.exerciseLogs }
+    : {};
+  const sessionProgress = parsed.sessionProgress && parsed.sessionProgress.date === today && parsed.sessionProgress.sets && typeof parsed.sessionProgress.sets === "object"
+    ? { date: today, sets: { ...parsed.sessionProgress.sets } }
+    : { date: today, sets: {} };
+  const proteinBuilder = parsed.proteinBuilder && parsed.proteinBuilder.date === today && parsed.proteinBuilder.counts && typeof parsed.proteinBuilder.counts === "object"
+    ? { date: today, counts: { ...parsed.proteinBuilder.counts } }
+    : { date: today, counts: {} };
+  const activeSession = isActiveSessionFresh(parsed.activeSession) ? { ...parsed.activeSession } : null;
+
+  return {
+    ...def,
+    ...parsed,
+    schemaVersion: 3,
+    updatedAt: Number(parsed.updatedAt) || 0,
+    xp: Number(parsed.xp) || 0,
+    streak: Number(parsed.streak) || 0,
+    bestStreak: Number(parsed.bestStreak) || 0,
+    shields: parsed.shields !== undefined ? (Number(parsed.shields) || 0) : def.shields,
+    totalKcal: Number(parsed.totalKcal) || 0,
+    muted: Boolean(parsed.muted),
+    flipped: Boolean(parsed.flipped),
+    domsSliderHour: parsed.domsSliderHour !== undefined ? Number(parsed.domsSliderHour) : def.domsSliderHour,
+    quoteIndex: Number(parsed.quoteIndex) || 0,
+    profile: { ...def.profile, ...(parsed.profile && typeof parsed.profile === "object" ? parsed.profile : {}) },
+    history,
+    measurements,
+    unlockedBadges,
+    exerciseLogs,
+    sessionProgress,
+    proteinBuilder,
+    activeSession
+  };
+}
+
+function hasUserProgress(st) {
+  if (!st || typeof st !== "object") return false;
+  if ((Number(st.xp) || 0) > 0 || (Number(st.totalKcal) || 0) > 0 || (Number(st.streak) || 0) > 0 || (Number(st.bestStreak) || 0) > 0) return true;
+  if (Array.isArray(st.history) && st.history.length > 0) return true;
+  if (st.exerciseLogs && Object.keys(st.exerciseLogs).length > 0) return true;
+  if (st.sessionProgress && st.sessionProgress.sets && Object.keys(st.sessionProgress.sets).length > 0) return true;
+  if (Array.isArray(st.measurements) && st.measurements.length > 1) return true;
+  if (Array.isArray(st.unlockedBadges) && st.unlockedBadges.length > 0) return true;
+  if (isActiveSessionFresh(st.activeSession)) return true;
+  if ((Number(st.updatedAt) || 0) > 0) return true;
+  return false;
+}
+
+function scoreStateRecency(st) {
+  return [
+    Number(st.updatedAt) || 0,
+    Array.isArray(st.history) ? st.history.length : 0,
+    Number(st.xp) || 0,
+    st.sessionProgress && st.sessionProgress.sets ? Object.keys(st.sessionProgress.sets).length : 0,
+    isActiveSessionFresh(st.activeSession) ? 1 : 0
+  ];
+}
+
+function compareStateRecency(a, b) {
+  const sa = scoreStateRecency(a);
+  const sb = scoreStateRecency(b);
+  for (let i = 0; i < sa.length; i++) {
+    if (sa[i] !== sb[i]) return sa[i] - sb[i];
+  }
+  return 0;
+}
+
+function mergeStatesSafely(aRaw, bRaw) {
+  if (!aRaw && !bRaw) return defaultState();
+  if (!aRaw) return normalizeState(bRaw);
+  if (!bRaw) return normalizeState(aRaw);
+
+  const a = normalizeState(aRaw);
+  const b = normalizeState(bRaw);
+  const bNewer = compareStateRecency(b, a) > 0;
+  const newer = bNewer ? b : a;
+  const older = bNewer ? a : b;
+  const today = todayISO();
+
+  const histMap = new Map();
+  [...older.history, ...newer.history].forEach(h => {
+    if (!h || typeof h !== "object") return;
+    const k = `${h.date || ""}|${h.dayId || ""}|${h.title || ""}|${h.xp || 0}|${h.kcal || 0}`;
+    if (!histMap.has(k)) histMap.set(k, h);
+  });
+  const history = Array.from(histMap.values()).sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")));
+
+  const measMap = new Map();
+  [...older.measurements, ...newer.measurements].forEach(m => {
+    if (!m || typeof m !== "object") return;
+    const k = `${m.date || ""}|${m.weight || 0}|${m.waist || 0}|${m.shoulders || 0}|${m.arm || 0}`;
+    if (!measMap.has(k)) measMap.set(k, m);
+  });
+  const measurements = Array.from(measMap.values());
+
+  const exerciseLogs = { ...older.exerciseLogs };
+  Object.entries(newer.exerciseLogs).forEach(([id, log]) => {
+    const prev = exerciseLogs[id];
+    if (!prev || String((log && log.date) || "") >= String(prev.date || "")) {
+      exerciseLogs[id] = log;
+    }
+  });
+
+  const sessionProgress = newer.sessionProgress.date === today && older.sessionProgress.date === today
+    ? { date: today, sets: { ...older.sessionProgress.sets, ...newer.sessionProgress.sets } }
+    : newer.sessionProgress;
+
+  const olderProtCount = Object.values((older.proteinBuilder && older.proteinBuilder.counts) || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const newerProtCount = Object.values((newer.proteinBuilder && newer.proteinBuilder.counts) || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const proteinBuilder = (older.proteinBuilder.date === today && newer.proteinBuilder.date === today && olderProtCount > newerProtCount)
+    ? older.proteinBuilder
+    : newer.proteinBuilder;
+
+  const na = isActiveSessionFresh(newer.activeSession) ? newer.activeSession : null;
+  const oa = isActiveSessionFresh(older.activeSession) ? older.activeSession : null;
+  let activeSession = null;
+  if (na && oa) {
+    activeSession = (Number(oa.savedAt) || 0) > (Number(na.savedAt) || 0) ? oa : na;
+  } else if (na) {
+    activeSession = na;
+  } else if (oa && !((Number(newer.updatedAt) || 0) > (Number(oa.savedAt) || 0))) {
+    activeSession = oa;
+  }
+
+  const streak = Math.max(newer.streak, older.streak);
+  return {
+    ...newer,
+    schemaVersion: 3,
+    updatedAt: Math.max(newer.updatedAt, older.updatedAt),
+    xp: Math.max(newer.xp, older.xp),
+    streak,
+    bestStreak: Math.max(newer.bestStreak, older.bestStreak, streak),
+    totalKcal: Math.max(newer.totalKcal, older.totalKcal),
+    history,
+    measurements: measurements.length ? measurements : defaultState().measurements,
+    unlockedBadges: Array.from(new Set([...older.unlockedBadges, ...newer.unlockedBadges])),
+    exerciseLogs,
+    sessionProgress,
+    proteinBuilder,
+    activeSession
+  };
+}
+
+function safeParseStateJson(raw) {
+  if (!raw || typeof raw !== "string") return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
-    if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
-    const def = defaultState();
-    return {
-      ...def,
-      ...parsed,
-      profile: { ...def.profile, ...(parsed.profile || {}) },
-      sessionProgress: parsed.sessionProgress && parsed.sessionProgress.date === todayISO()
-        ? parsed.sessionProgress
-        : { date: todayISO(), sets: {} },
-      proteinBuilder: parsed.proteinBuilder && parsed.proteinBuilder.date === todayISO()
-        ? parsed.proteinBuilder
-        : { date: todayISO(), counts: {} }
-    };
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   } catch (e) {
-    return defaultState();
+    return null;
   }
 }
 
-function saveState() {
+function loadState() {
+  const candidates = [];
+  for (const key of [STORAGE_KEY, STORAGE_BACKUP_KEY, LEGACY_KEY]) {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+      const parsed = safeParseStateJson(raw);
+      if (parsed) candidates.push(parsed);
+    } catch (e) {}
+  }
+  if (!candidates.length) return defaultState();
+  return candidates.reduce((acc, cur) => mergeStatesSafely(acc, cur), null);
+}
+
+function idbOpen() {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === "undefined") { resolve(null); return; }
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        } catch (e) {}
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function idbReadState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(APP.state));
+    const db = await idbOpen();
+    if (!db) return null;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get(IDB_RECORD_KEY);
+        req.onsuccess = () => resolve(req.result && typeof req.result === "object" ? req.result : null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+async function idbWriteState(stateObj) {
+  try {
+    const db = await idbOpen();
+    if (!db) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(stateObj, IDB_RECORD_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch (e) {
+        resolve();
+      }
+    });
   } catch (e) {}
+}
+
+async function idbClearState() {
+  try {
+    const db = await idbOpen();
+    if (!db) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(IDB_RECORD_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch (e) {
+        resolve();
+      }
+    });
+  } catch (e) {}
+}
+
+async function cacheReadState() {
+  try {
+    if (typeof caches === "undefined") return null;
+    const cache = await caches.open(USER_DATA_CACHE);
+    const res = await cache.match(USER_DATA_CACHE_URL);
+    if (!res || !res.ok) return null;
+    const parsed = await res.json();
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function cacheWriteState(stateObj) {
+  try {
+    if (typeof caches === "undefined" || typeof Response === "undefined") return;
+    const cache = await caches.open(USER_DATA_CACHE);
+    await cache.put(
+      USER_DATA_CACHE_URL,
+      new Response(JSON.stringify(stateObj), { headers: { "Content-Type": "application/json" } })
+    );
+  } catch (e) {}
+}
+
+async function cacheClearState() {
+  try {
+    if (typeof caches === "undefined") return;
+    const cache = await caches.open(USER_DATA_CACHE);
+    await cache.delete(USER_DATA_CACHE_URL);
+  } catch (e) {}
+}
+
+function saveState(opts = {}) {
+  APP.state.schemaVersion = 3;
+  APP.state.updatedAt = Date.now();
+  let json = "";
+  try {
+    json = JSON.stringify(APP.state);
+  } catch (e) {
+    return;
+  }
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, json);
+  } catch (e) {}
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_BACKUP_KEY, json);
+  } catch (e) {}
+  if ((STORAGE_HYDRATED || opts.forceBackups) && (opts.allowEmpty || hasUserProgress(APP.state))) {
+    idbWriteState(APP.state);
+    cacheWriteState(APP.state);
+  }
+}
+
+function stateFingerprint(st) {
+  try {
+    return JSON.stringify({ ...normalizeState(st), updatedAt: 0 });
+  } catch (e) {
+    return "";
+  }
+}
+
+async function hydratePersistentStorage() {
+  try {
+    if (typeof navigator !== "undefined" && navigator.storage && typeof navigator.storage.persist === "function") {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) {}
+
+  let idbSt = null;
+  let cacheSt = null;
+  try {
+    [idbSt, cacheSt] = await Promise.all([idbReadState(), cacheReadState()]);
+  } catch (e) {}
+
+  STORAGE_HYDRATED = true;
+  const beforeFp = stateFingerprint(APP.state);
+  let merged = APP.state;
+  if (idbSt) merged = mergeStatesSafely(merged, idbSt);
+  if (cacheSt) merged = mergeStatesSafely(merged, cacheSt);
+  const afterFp = stateFingerprint(merged);
+  const changed = afterFp !== beforeFp;
+
+  if (changed) {
+    APP.state = merged;
+  }
+  if (hasUserProgress(APP.state)) {
+    try {
+      const json = JSON.stringify(APP.state);
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, json);
+        localStorage.setItem(STORAGE_BACKUP_KEY, json);
+      }
+    } catch (e) {}
+    idbWriteState(APP.state);
+    cacheWriteState(APP.state);
+  }
+
+  if (changed) {
+    updateHeaderHUD();
+    if (!APP.workoutActive && isActiveSessionFresh(APP.state.activeSession) && APP.state.activeSession.wasInWorkout) {
+      restoreActiveWorkoutSession({ autoStart: false });
+    } else if (!APP.workoutActive) {
+      if (APP.activeTab === "treino") renderTreinoTab();
+      else if (APP.activeTab === "corpo") renderCorpoTab();
+      else if (APP.activeTab === "progresso") renderProgressoTab();
+      else if (APP.activeTab === "guia") renderGuiaTab();
+    }
+  }
 }
 
 const APP = {
@@ -4101,13 +4451,97 @@ function playerStartInterval() {
   APP.player.intervalId = setInterval(() => playerTick(), 1000);
 }
 
+function saveActiveSessionSnapshot(wasInWorkout = APP.workoutActive) {
+  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  if (!day) return;
+  const p = APP.player || {};
+  APP.state.activeSession = {
+    date: todayISO(),
+    savedAt: Date.now(),
+    dayIdx: APP.selectedDayIdx,
+    dayId: day.id,
+    activeExIdx: APP.activeExIdx || 0,
+    setIdx: p.setIdx || 0,
+    phase: p.phase || "work",
+    side: p.side || null,
+    repsVal: p.repsVal || 10,
+    remainingSec: p.remainingSec || 0,
+    totalSec: p.totalSec || 30,
+    elapsedSec: APP.workoutElapsedSec || 0,
+    doneExIds: Array.from(APP.sessionDoneExIds || []),
+    lastProgPct: Number(APP.lastProgPct) || 0,
+    wasInWorkout: Boolean(wasInWorkout)
+  };
+  saveState();
+}
+
+function clearActiveSessionSnapshot() {
+  APP.state.activeSession = null;
+  saveState();
+}
+
+function restoreActiveWorkoutSession(opts = {}) {
+  const snap = APP.state.activeSession;
+  if (!isActiveSessionFresh(snap)) return false;
+  const autoStart = opts.autoStart !== undefined ? Boolean(opts.autoStart) : false;
+  if (autoStart) SoundEngine.ensure();
+  stopRestTimer();
+  APP.selectedDayIdx = snap.dayIdx;
+  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  if (!day || !day.exercises || !day.exercises.length) return false;
+  APP.activeTab = "treino";
+  APP.workoutActive = true;
+  APP.activeExIdx = Math.max(0, Math.min(day.exercises.length - 1, Number(snap.activeExIdx) || 0));
+  APP.workoutElapsedSec = Math.max(0, Number(snap.elapsedSec) || 0);
+  APP.sessionDoneExIds = new Set(Array.isArray(snap.doneExIds) ? snap.doneExIds : []);
+  APP.lastProgPct = Number(snap.lastProgPct) || 0;
+
+  const ex = getCurrentActiveExercise();
+  initExercisePlayer(ex, { prepSec: 0, autoStart: false });
+  const p = APP.player;
+  p.setIdx = Math.max(0, Math.min((p.totalSets || 1) - 1, Number(snap.setIdx) || 0));
+  p.side = snap.side || (p.perSide ? "left" : null);
+  if (snap.repsVal && p.mode === "reps") p.repsVal = Math.max(1, Number(snap.repsVal));
+  const allowedPhases = new Set(["prep", "work", "switch", "rest", "done"]);
+  p.phase = allowedPhases.has(snap.phase) ? snap.phase : "work";
+  if (Number(snap.totalSec) > 0) p.totalSec = Number(snap.totalSec);
+  if (Number(snap.remainingSec) > 0) p.remainingSec = Number(snap.remainingSec);
+  p.running = Boolean(autoStart && p.phase !== "done");
+  if (p.running && !(p.mode === "reps" && p.phase === "work")) {
+    playerStartInterval();
+  }
+
+  clearInterval(APP.workoutClockId);
+  APP.workoutClockId = setInterval(() => {
+    if (APP.workoutActive) APP.workoutElapsedSec++;
+  }, 1000);
+  updateHeaderHUD();
+  renderTreinoTab();
+
+  if (p.mode === "reps" && p.phase === "work" && p.totalSec > 0 && p.remainingSec >= 0 && p.remainingSec < p.totalSec) {
+    CadenceEngine.elapsed = Math.max(0, (p.totalSec - p.remainingSec) * (CadenceEngine.speed || 1));
+    CadenceEngine.updateHudDom();
+    if (CadenceEngine.ctx) CadenceEngine.draw();
+  }
+  saveActiveSessionSnapshot(true);
+  return true;
+}
+
+function resumeActiveWorkout() {
+  if (!restoreActiveWorkoutSession({ autoStart: true })) {
+    startActiveWorkout(0);
+  }
+}
+
 function startActiveWorkout(exIdx = 0) {
   SoundEngine.ensure();
   stopRestTimer();
   APP.workoutActive = true;
   APP.activeExIdx = exIdx;
+  APP.workoutElapsedSec = 0;
   APP.sessionDoneExIds = new Set();
   APP.lastProgPct = 0;
+  APP.state.activeSession = null;
   const ex = getCurrentActiveExercise();
   initExercisePlayer(ex, { prepSec: 3, autoStart: true });
   clearInterval(APP.workoutClockId);
@@ -4117,6 +4551,7 @@ function startActiveWorkout(exIdx = 0) {
   SoundEngine.playStartGo();
   updateHeaderHUD();
   renderTreinoTab();
+  saveActiveSessionSnapshot(true);
 }
 
 function exitActiveWorkout() {
@@ -4124,6 +4559,13 @@ function exitActiveWorkout() {
   clearPlayerTimers();
   clearInterval(APP.workoutClockId);
   APP.workoutActive = false;
+  const p = APP.player || {};
+  const hasSessionProgress = APP.activeExIdx > 0 || (APP.sessionDoneExIds && APP.sessionDoneExIds.size > 0) || (p.setIdx || 0) > 0 || (APP.lastProgPct || 0) > 0;
+  if (hasSessionProgress) {
+    saveActiveSessionSnapshot(false);
+  } else {
+    clearActiveSessionSnapshot();
+  }
   updateHeaderHUD();
   renderTreinoTab();
 }
@@ -4137,6 +4579,7 @@ function selectActiveExercise(idx) {
   const changed = bounded !== APP.activeExIdx;
   APP.activeExIdx = bounded;
   initExercisePlayer(day.exercises[bounded], { prepSec: changed ? EXERCISE_TRANSITION_SEC : 3, autoStart: true });
+  if (APP.workoutActive) saveActiveSessionSnapshot(true);
   renderTreinoTab();
 }
 
@@ -4216,7 +4659,11 @@ function recordSetDone(ex, setIdx, val) {
     lastProgIdx: prevLog ? (prevLog.lastProgIdx || 0) : 0,
     date: todayISO()
   };
-  saveState();
+  if (APP.workoutActive) {
+    saveActiveSessionSnapshot(true);
+  } else {
+    saveState();
+  }
 }
 
 function playerCompleteRepSet() {
@@ -4235,6 +4682,7 @@ function playerCompleteRepSet() {
     playerStartInterval();
     renderPlayerPanel();
     updateWorkoutProgressBar(true);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
     CadenceEngine.onPhaseChange();
   } else {
     p.phase = "done";
@@ -4244,6 +4692,7 @@ function playerCompleteRepSet() {
     SoundEngine.playComboBonus();
     renderPlayerPanel();
     updateWorkoutProgressBar(true);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
     CadenceEngine.onPhaseChange();
     p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
   }
@@ -4259,6 +4708,7 @@ function onPlayerPhaseZero() {
     enterWorkPhase(ex, true);
     renderPlayerPanel();
     updateWorkoutProgressBar(false);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
     CadenceEngine.onPhaseChange();
     return;
   }
@@ -4274,6 +4724,7 @@ function onPlayerPhaseZero() {
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
+        if (APP.workoutActive) saveActiveSessionSnapshot(true);
         CadenceEngine.onPhaseChange();
         return;
       }
@@ -4287,6 +4738,7 @@ function onPlayerPhaseZero() {
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
+        if (APP.workoutActive) saveActiveSessionSnapshot(true);
         CadenceEngine.onPhaseChange();
       } else {
         p.phase = "done";
@@ -4296,6 +4748,7 @@ function onPlayerPhaseZero() {
         SoundEngine.playComboBonus();
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
+        if (APP.workoutActive) saveActiveSessionSnapshot(true);
         CadenceEngine.onPhaseChange();
         p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
       }
@@ -4311,6 +4764,7 @@ function onPlayerPhaseZero() {
       if (!p.intervalId) playerStartInterval();
       renderPlayerPanel();
       updateWorkoutProgressBar(false);
+      if (APP.workoutActive) saveActiveSessionSnapshot(true);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4321,6 +4775,7 @@ function onPlayerPhaseZero() {
       enterWorkPhase(ex, true);
       renderPlayerPanel();
       updateWorkoutProgressBar(false);
+      if (APP.workoutActive) saveActiveSessionSnapshot(true);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4337,6 +4792,7 @@ function onPlayerPhaseZero() {
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
+        if (APP.workoutActive) saveActiveSessionSnapshot(true);
         CadenceEngine.onPhaseChange();
       } else {
         recordSetDone(ex, 0, p.totalSets);
@@ -4347,6 +4803,7 @@ function onPlayerPhaseZero() {
         SoundEngine.playComboBonus();
         renderPlayerPanel();
         updateWorkoutProgressBar(true);
+        if (APP.workoutActive) saveActiveSessionSnapshot(true);
         CadenceEngine.onPhaseChange();
         p.autoTimeoutId = setTimeout(() => advanceExerciseAuto(EXERCISE_TRANSITION_SEC), 700);
       }
@@ -4358,6 +4815,7 @@ function onPlayerPhaseZero() {
       enterWorkPhase(ex, true);
       renderPlayerPanel();
       updateWorkoutProgressBar(false);
+      if (APP.workoutActive) saveActiveSessionSnapshot(true);
       CadenceEngine.onPhaseChange();
       return;
     }
@@ -4369,6 +4827,7 @@ function onPlayerPhaseZero() {
     enterWorkPhase(ex, true);
     renderPlayerPanel();
     updateWorkoutProgressBar(false);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
     CadenceEngine.onPhaseChange();
   }
 }
@@ -4419,6 +4878,7 @@ function advanceExerciseAuto(transitionRestSec = EXERCISE_TRANSITION_SEC) {
   if (APP.activeExIdx + 1 < day.exercises.length) {
     APP.activeExIdx++;
     initExercisePlayer(day.exercises[APP.activeExIdx], { prepSec: transitionRestSec, autoStart: true });
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
     renderTreinoTab();
   } else {
     finishWorkout();
@@ -4657,6 +5117,10 @@ function renderTreinoTab() {
     );
     const estKcal = calcKcal(day.met, day.estMin);
     const weekly = getWeeklySessionsCount();
+    const savedSnap = isActiveSessionFresh(APP.state.activeSession) ? APP.state.activeSession : null;
+    const snapHasProgress = Boolean(savedSnap && (savedSnap.activeExIdx > 0 || savedSnap.setIdx > 0 || (savedSnap.doneExIds && savedSnap.doneExIds.length > 0) || savedSnap.lastProgPct > 0));
+    const canResumeThisDay = snapHasProgress && savedSnap.dayIdx === APP.selectedDayIdx;
+    const savedOtherDay = snapHasProgress && savedSnap.dayIdx !== APP.selectedDayIdx ? WORKOUT_PLAN[savedSnap.dayIdx] : null;
 
     el.innerHTML = `
       ${renderPwaBanner()}
@@ -4680,10 +5144,27 @@ function renderTreinoTab() {
         <div class="t-muted" style="margin-bottom:4px;">${day.estMin} min · ${day.exercises.length} exercícios · ~${estKcal} kcal</div>
         <h2 style="margin-bottom:14px;">${day.title}</h2>
 
+        ${savedOtherDay ? `
+          <div class="callout-note row-between" style="margin-bottom:12px;">
+            <span style="font-size:13px;">Treino salvo (${savedOtherDay.short}: ex ${savedSnap.activeExIdx + 1}/${savedOtherDay.exercises.length})</span>
+            <button class="btn btn-primary btn-sm" onclick="resumeActiveWorkout()">Continuar</button>
+          </div>
+        ` : ""}
+
         ${day.type === "rest" ? `
           <div class="stack-8">
             <button class="btn btn-primary btn-block" onclick="validateRestDay()">Validar descanso (+60 XP)</button>
-            <button class="btn btn-block" onclick="startActiveWorkout(0)">${ICONS.play}<span>Mobilidade 15 min</span></button>
+            ${canResumeThisDay ? `<button class="btn btn-block" onclick="resumeActiveWorkout()">${ICONS.play}<span>Continuar mobilidade (${savedSnap.activeExIdx + 1}/${day.exercises.length})</span></button>` : ""}
+            <button class="btn btn-block" onclick="startActiveWorkout(0)">${ICONS.play}<span>${canResumeThisDay ? "Recomeçar mobilidade" : "Mobilidade 15 min"}</span></button>
+          </div>
+        ` : canResumeThisDay ? `
+          <button class="btn btn-primary btn-block" onclick="resumeActiveWorkout()">
+            ${ICONS.play}
+            <span>Continuar treino (Ex ${savedSnap.activeExIdx + 1}/${day.exercises.length})</span>
+          </button>
+          <div class="row-between" style="justify-content:center;gap:16px;margin-top:8px;">
+            <button class="link-quiet" onclick="startActiveWorkout(0)">Recomeçar do zero</button>
+            <button class="link-quiet" onclick="openMinProtocolSheet()">Versão curta de 6 min</button>
           </div>
         ` : `
           <button class="btn btn-primary btn-block" onclick="startActiveWorkout(0)">
@@ -4990,6 +5471,7 @@ function confirmDebriefAndSave() {
   });
   APP.state.xp += p.xp;
   APP.state.totalKcal += p.kcal;
+  APP.state.activeSession = null;
   recalculateStreakOnLog();
   checkAchievements();
   APP.workoutActive = false;
@@ -5181,8 +5663,9 @@ function importDataJSON(input) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (parsed && typeof parsed.xp === "number") {
-        APP.state = { ...defaultState(), ...parsed };
-        saveState();
+        APP.state = normalizeState(parsed);
+        STORAGE_HYDRATED = true;
+        saveState({ forceBackups: true });
         updateHeaderHUD();
         renderProgressoTab();
       }
@@ -5193,8 +5676,18 @@ function importDataJSON(input) {
 
 function resetAllData() {
   if (!confirm("Deseja zerar histórico, XP e medidas?")) return;
+  STORAGE_HYDRATED = true;
   APP.state = defaultState();
-  saveState();
+  try {
+    if (typeof localStorage !== "undefined") {
+      [STORAGE_KEY, STORAGE_BACKUP_KEY, LEGACY_KEY].forEach(k => {
+        if (typeof localStorage.removeItem === "function") localStorage.removeItem(k);
+        else localStorage.setItem(k, "");
+      });
+    }
+  } catch (e) {}
+  idbClearState();
+  cacheClearState();
   updateHeaderHUD();
   renderProgressoTab();
 }
@@ -5328,6 +5821,7 @@ function renderProgressoTab() {
       <button class="btn btn-sm" onclick="saveImplContract()">Salvar plano de horário</button>
     </div>
 
+    <div class="t-muted" style="padding:2px 2px 6px;">Progresso salvo automaticamente no dispositivo (localStorage + IndexedDB + cache PWA).</div>
     <div class="row-between" style="padding:4px 2px;">
       <button class="link-quiet" onclick="exportDataJSON()">Exportar JSON</button>
       <label class="link-quiet">Importar JSON<input type="file" accept=".json" style="display:none;" onchange="importDataJSON(this)"></label>
@@ -5731,12 +6225,39 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   });
 }
 
+function flushAppPersistence() {
+  if (APP.workoutActive) {
+    saveActiveSessionSnapshot(true);
+  } else if (hasUserProgress(APP.state)) {
+    saveState();
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   if (isHttpOrigin() && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
+    if (typeof navigator.serviceWorker.addEventListener === "function") {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        flushAppPersistence();
+      });
+    }
+  }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("pagehide", flushAppPersistence);
+    window.addEventListener("beforeunload", flushAppPersistence);
+  }
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushAppPersistence();
+    });
   }
   updateHeaderHUD();
-  renderTreinoTab();
+  if (isActiveSessionFresh(APP.state.activeSession) && APP.state.activeSession.wasInWorkout) {
+    restoreActiveWorkoutSession({ autoStart: false });
+  } else {
+    renderTreinoTab();
+  }
+  hydratePersistentStorage();
 });
 </script>
 </body>
