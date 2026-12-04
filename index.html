@@ -106,6 +106,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
   }
 
   .header-title {
@@ -120,12 +121,16 @@
     font-size: 12px;
     color: var(--ink-3);
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .streak-pill {
@@ -750,6 +755,14 @@
     flex-shrink: 0;
   }
   .workout-top .icon-btn { width: 40px; height: 40px; }
+  @media (max-width: 420px) {
+    .workout-top .icon-btn { width: 35px; height: 35px; }
+  }
+  html.tv-mode .app-shell,
+  html.tv-mode .app-shell.in-workout {
+    max-width: 100%;
+    box-shadow: none;
+  }
   .workout-title {
     font-size: clamp(17px, 4.6vw, 24px);
     font-weight: 800;
@@ -1281,6 +1294,7 @@
       </button>
       <button class="icon-btn" id="btn-sound-quick" onclick="toggleMute()" title="Som" aria-label="Alternar som"></button>
       <button class="icon-btn" id="btn-flip-quick" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus"></button>
+      <button class="icon-btn" id="btn-cast-quick" onclick="openCastSheet()" title="Espelhar na Google TV" aria-label="Espelhar tela na Google TV"></button>
     </div>
   </header>
 
@@ -1360,7 +1374,8 @@ const ICONS = {
   plus: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
   external: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
   download: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
-  flip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><polyline points="3 21 3 16 8 16"/></svg>`
+  flip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><polyline points="3 21 3 16 8 16"/></svg>`,
+  cast: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>`
 };
 
 const MUSCLE_NAMES = {
@@ -3933,6 +3948,13 @@ const APP = {
     deferredPrompt: null,
     installed: false,
     dismissed: false
+  },
+  cast: {
+    connection: null,
+    connected: false,
+    tvMode: false,
+    wakeLock: null,
+    statusMsg: ""
   }
 };
 
@@ -4213,6 +4235,237 @@ function toggleFlipScreen() {
   applyFlipScreen();
 }
 
+function getActiveDemoVideoEl() {
+  try {
+    if (typeof document === "undefined" || typeof document.querySelector !== "function") return null;
+    return document.querySelector(".workout-stage video.demo-video") || document.querySelector("video.demo-video");
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyCastUi() {
+  const active = Boolean(APP.cast && (APP.cast.connected || APP.cast.tvMode));
+  const root = typeof document !== "undefined" && document.documentElement;
+  if (root && root.classList) root.classList.toggle("tv-mode", Boolean(APP.cast && APP.cast.tvMode));
+  const homeBtn = document.getElementById("btn-cast-quick");
+  if (homeBtn) {
+    homeBtn.innerHTML = ICONS.cast;
+    homeBtn.classList.toggle("active-tint", active);
+  }
+  const wkBtn = document.getElementById("btn-cast-workout");
+  if (wkBtn) wkBtn.classList.toggle("active-tint", active);
+}
+
+function getTvShareUrl() {
+  const pubUrl = "https://comeraperuibe944.github.io/cadence-treino/";
+  try {
+    if (typeof window !== "undefined" && window.location && /^https?:/i.test(window.location.protocol) && window.location.href) {
+      return window.location.href;
+    }
+  } catch (e) {}
+  return pubUrl;
+}
+
+function openCastSheet() {
+  SoundEngine.playUiTap();
+  APP.activeSheet = "cast";
+  APP.cast.statusMsg = APP.cast.statusMsg || "";
+  renderCastSheet();
+  const bd = document.getElementById("sheet-backdrop");
+  if (bd) bd.classList.add("open");
+}
+
+function renderCastSheet() {
+  const body = document.getElementById("sheet-body");
+  if (!body) return;
+  const hasPresApi = typeof window !== "undefined" && typeof window.PresentationRequest === "function";
+  const demoVid = getActiveDemoVideoEl();
+  const hasRemoteVideo = Boolean(APP.workoutActive && demoVid && demoVid.remote && typeof demoVid.remote.prompt === "function");
+  const tvActive = Boolean(APP.cast && APP.cast.tvMode);
+  const connected = Boolean(APP.cast && APP.cast.connected);
+
+  body.innerHTML = `
+    <div class="row-between" style="margin-bottom:12px;">
+      <div>
+        <div class="t-muted">Chromecast e tela grande</div>
+        <h2>Espelhar na Google TV</h2>
+      </div>
+      <button class="icon-btn" onclick="closeSheet()" aria-label="Fechar">${ICONS.close}</button>
+    </div>
+
+    ${connected ? `
+      <div class="callout-note" style="margin-bottom:12px;">
+        <strong>Sessão Cast ativa:</strong> conectado à tela externa pelo navegador.
+      </div>
+    ` : APP.cast.statusMsg ? `
+      <div class="callout-note" style="margin-bottom:12px;border-left-color:var(--warn);">
+        ${APP.cast.statusMsg}
+      </div>
+    ` : ""}
+
+    <div class="stack-8" style="margin-bottom:14px;">
+      ${connected ? `
+        <button class="btn btn-block" onclick="stopBrowserCast()">Desconectar da TV</button>
+      ` : `
+        <button class="btn btn-primary btn-block" onclick="startBrowserCast()">
+          ${ICONS.cast}
+          <span>${hasPresApi ? "Conectar via Chromecast" : "Tentar transmitir pelo navegador"}</span>
+        </button>
+      `}
+
+      ${hasRemoteVideo ? `
+        <button class="btn btn-block" onclick="castCurrentVideoToTv()">Transmitir vídeo do exercício</button>
+      ` : ""}
+
+      <button class="btn ${tvActive ? 'btn-muscle' : ''} btn-block" onclick="toggleTvMode()">
+        ${tvActive ? "Sair do Modo TV (Tela Cheia)" : "Ativar Modo TV (Tela Cheia + Tela Ligada)"}
+      </button>
+
+      <div style="text-align:center;">
+        <button class="link-quiet" onclick="copyAppUrlForTv()">Copiar link para abrir na TV</button>
+      </div>
+    </div>
+
+    <div class="stack-12">
+      <div>
+        <h3>No celular Android para Google TV (espelhar tela inteira)</h3>
+        <p class="t-sec" style="margin-top:4px;">1. Deslize a barra superior duas vezes e toque em <strong>Transmitir</strong> (ou Smart View / Espelhar tela).</p>
+        <p class="t-sec" style="margin-top:4px;">2. Escolha sua <strong>Google TV</strong>, ative o <strong>Modo TV</strong> acima e vire o celular na horizontal.</p>
+      </div>
+      <div>
+        <h3>No Chrome do computador</h3>
+        <p class="t-sec" style="margin-top:4px;">Abra o menu <strong>⋮ → Transmitir…</strong>, escolha <strong>Transmitir guia</strong> e selecione sua Google TV.</p>
+      </div>
+    </div>
+  `;
+}
+
+async function startBrowserCast() {
+  SoundEngine.playUiTap();
+  const targetUrl = getTvShareUrl();
+  if (typeof window !== "undefined" && typeof window.PresentationRequest === "function") {
+    try {
+      const req = new window.PresentationRequest([targetUrl]);
+      const conn = await req.start();
+      APP.cast.connection = conn;
+      APP.cast.connected = true;
+      APP.cast.statusMsg = "";
+      if (conn && typeof conn.addEventListener === "function") {
+        const onClosed = () => {
+          APP.cast.connected = false;
+          APP.cast.connection = null;
+          applyCastUi();
+          if (APP.activeSheet === "cast") renderCastSheet();
+        };
+        conn.addEventListener("close", onClosed);
+        conn.addEventListener("terminate", onClosed);
+      }
+      applyCastUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        APP.cast.statusMsg = "Seleção de dispositivo cancelada.";
+        if (APP.activeSheet === "cast") renderCastSheet();
+        return;
+      }
+    }
+  }
+
+  const demoVid = getActiveDemoVideoEl();
+  if (demoVid && demoVid.remote && typeof demoVid.remote.prompt === "function") {
+    try {
+      await demoVid.remote.prompt();
+      APP.cast.statusMsg = "Transmissão do vídeo solicitada na TV.";
+      if (APP.activeSheet === "cast") renderCastSheet();
+      return;
+    } catch (e) {}
+  }
+
+  APP.cast.statusMsg = "No Android PWA, o navegador não abre o seletor do sistema para espelhar a tela inteira automaticamente: use o bloco Transmitir na barra rápida do Android e toque em Ativar Modo TV.";
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+function stopBrowserCast() {
+  SoundEngine.playUiTap();
+  try {
+    if (APP.cast.connection) {
+      if (typeof APP.cast.connection.terminate === "function") APP.cast.connection.terminate();
+      else if (typeof APP.cast.connection.close === "function") APP.cast.connection.close();
+    }
+  } catch (e) {}
+  APP.cast.connection = null;
+  APP.cast.connected = false;
+  APP.cast.statusMsg = "Conexão Cast encerrada.";
+  applyCastUi();
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+async function castCurrentVideoToTv() {
+  SoundEngine.playUiTap();
+  const demoVid = getActiveDemoVideoEl();
+  if (!demoVid || !demoVid.remote || typeof demoVid.remote.prompt !== "function") {
+    APP.cast.statusMsg = "Transmissão direta de vídeo indisponível neste navegador; espelhe a tela pelo atalho Transmitir do Android.";
+    if (APP.activeSheet === "cast") renderCastSheet();
+    return;
+  }
+  try {
+    await demoVid.remote.prompt();
+    APP.cast.statusMsg = "Escolha sua Google TV na lista exibida pelo sistema.";
+  } catch (err) {
+    APP.cast.statusMsg = err && err.name === "NotFoundError"
+      ? "Nenhuma TV Chromecast encontrada para vídeo remoto. Use Transmitir na barra rápida do Android."
+      : "Não foi possível abrir o seletor de vídeo; use Transmitir na barra rápida do Android.";
+  }
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+async function toggleTvMode() {
+  SoundEngine.playUiTap();
+  const next = !APP.cast.tvMode;
+  APP.cast.tvMode = next;
+  const docEl = typeof document !== "undefined" ? document.documentElement : null;
+  try {
+    if (next) {
+      if (docEl && typeof docEl.requestFullscreen === "function" && !document.fullscreenElement) {
+        await docEl.requestFullscreen().catch(() => {});
+      }
+      if (typeof navigator !== "undefined" && navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
+        APP.cast.wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+      }
+      APP.cast.statusMsg = "Modo TV ativo (largura total e tela mantida acesa).";
+    } else {
+      if (typeof document !== "undefined" && document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        await document.exitFullscreen().catch(() => {});
+      }
+      if (APP.cast.wakeLock && typeof APP.cast.wakeLock.release === "function") {
+        await APP.cast.wakeLock.release().catch(() => {});
+        APP.cast.wakeLock = null;
+      }
+      APP.cast.statusMsg = "";
+    }
+  } catch (e) {}
+  applyCastUi();
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+async function copyAppUrlForTv() {
+  SoundEngine.playUiTap();
+  const url = getTvShareUrl();
+  let copied = false;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch (e) {}
+  APP.cast.statusMsg = copied
+    ? "Link copiado: " + url
+    : "Abra na TV: " + url;
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
 function changeSoundProfile(val) {
   APP.state.soundProfile = val;
   saveState();
@@ -4356,6 +4609,7 @@ function updateHeaderHUD() {
   if (soundBtn) soundBtn.innerHTML = APP.state.muted ? ICONS.soundOff : ICONS.soundOn;
   if (timerBtn) timerBtn.classList.toggle("active-tint", APP.restTimer.active || APP.ropeTimer.active);
   applyFlipScreen();
+  applyCastUi();
 }
 
 /* ---------------------------------------------------------------------
@@ -5212,10 +5466,11 @@ function renderTreinoTab() {
         <div class="workout-title">${ex.name}</div>
         <div class="workout-equip">${ex.equip}</div>
       </div>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:5px;flex-shrink:0;">
         <button class="icon-btn" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
         <button class="icon-btn" onclick="toggleMute()" aria-label="Som">${APP.state.muted ? ICONS.soundOff : ICONS.soundOn}</button>
         <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
+        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="openCastSheet()" title="Espelhar na Google TV" aria-label="Espelhar tela na Google TV">${ICONS.cast}</button>
       </div>
     </div>
 
@@ -6249,6 +6504,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (typeof document.addEventListener === "function") {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") flushAppPersistence();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && APP.cast && APP.cast.tvMode) {
+        APP.cast.tvMode = false;
+        applyCastUi();
+        if (APP.activeSheet === "cast") renderCastSheet();
+      }
     });
   }
   updateHeaderHUD();
