@@ -1,4 +1,4 @@
-const CACHE_NAME = "cadence-pwa-v14";
+const CACHE_NAME = "cadence-pwa-v15";
 const USER_DATA_CACHE = "cadence-user-data-v1";
 const CORE_ASSETS = [
   "./",
@@ -28,6 +28,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/__cadence_user_state__.json")) return;
+  if (url.pathname.includes("/videos/") || url.pathname.endsWith(".mp4") || req.headers.has("range")) {
+    return;
+  }
 
   const isHtml = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
   if (isHtml) {
