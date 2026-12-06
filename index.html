@@ -1032,17 +1032,41 @@
     gap: 12px;
   }
   .tv-cast-video-host video {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
     border-radius: 12px;
     background: #000;
   }
-  .tv-cast-video-host.preview-open video {
+  .tv-cast-video-host.preview-open #tv-cast-video {
+    position: static;
     max-width: 960px;
     max-height: 72vh;
     height: auto;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  }
+  .tv-cast-video-host.preview-open:not(.preview-live) #tv-live-video {
+    opacity: 0;
+    pointer-events: none;
+    width: 1px;
+    height: 1px;
+  }
+  .tv-cast-video-host.preview-open.preview-live #tv-cast-video {
+    opacity: 0;
+    pointer-events: none;
+    width: 1px;
+    height: 1px;
+  }
+  .tv-cast-video-host.preview-open.preview-live #tv-live-video {
+    position: static;
+    max-width: 960px;
+    max-height: 72vh;
+    height: auto;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    opacity: 1;
+    pointer-events: auto;
   }
   .tv-preview-bar {
     display: none;
@@ -1601,13 +1625,13 @@
   <div class="tv-preview-bar">
     <strong id="tv-preview-title" style="font-size:15px;">Treino 1080p</strong>
     <div style="display:flex;gap:8px;align-items:center;">
-      <button class="btn btn-primary btn-sm" onclick="handleCastButtonClick({forcePrompt:true})">Transmitir na TV</button>
+      <button class="btn btn-primary btn-sm" id="tv-preview-cast-btn" onclick="handlePreviewCastAction()">Transmitir na TV</button>
       <button class="btn btn-sm" onclick="closeTvVideoPreview()">Fechar</button>
     </div>
   </div>
   <video id="tv-cast-video" playsinline webkit-playsinline preload="metadata"></video>
-  <video id="tv-live-video" playsinline webkit-playsinline preload="none" style="position:fixed;right:2px;bottom:2px;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;"></video>
-  <div class="tv-preview-tip">Toque no ícone de Cast no canto do player ou em "Transmitir na TV" acima para enviar para sua Google TV. Ao terminar o vídeo, o check-in pós-treino abre automaticamente.</div>
+  <video id="tv-live-video" playsinline webkit-playsinline preload="metadata"></video>
+  <div class="tv-preview-tip" id="tv-preview-tip">Toque no ícone de Cast no canto do player ou em "Transmitir na TV" acima para enviar para sua Google TV. Ao terminar o vídeo, o check-in pós-treino abre automaticamente.</div>
 </div>
 
 <!-- Bottom Sheet Universal -->
@@ -5106,32 +5130,79 @@ function tvJumpExercise(exIdx, preferWork = false) {
   tvSeekAbsolute(t);
 }
 
+function handlePreviewCastAction() {
+  if (APP.cast && APP.cast.previewMode === "live") {
+    return castLiveMirrorToTv();
+  }
+  return handleCastButtonClick({ forcePrompt: true });
+}
+
 function openTvVideoPreview() {
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   const host = document.getElementById("tv-cast-video-host");
   const titleEl = document.getElementById("tv-preview-title");
+  const tipEl = document.getElementById("tv-preview-tip");
   const video = getTvCastVideoEl();
   if (!host || !video || !day) return;
   preloadCastVideoForDay(day);
+  APP.cast.previewMode = "vod";
   if (titleEl) titleEl.textContent = `${day.title} (1080p)`;
+  if (tipEl) tipEl.textContent = "Toque no ícone de Cast no canto do player ou em \"Transmitir na TV\" acima para enviar para sua Google TV. Ao terminar o vídeo, o check-in pós-treino abre automaticamente.";
   video.controls = true;
   closeSheet();
+  host.classList.remove("preview-live");
   host.classList.add("preview-open");
   host.removeAttribute("aria-hidden");
   video.play().catch(() => {});
 }
 
+function openLiveVideoPreview() {
+  bindLiveVideoRemoteEvents();
+  const url = LiveMirrorEngine.getStreamUrl();
+  const host = document.getElementById("tv-cast-video-host");
+  const titleEl = document.getElementById("tv-preview-title");
+  const tipEl = document.getElementById("tv-preview-tip");
+  const lv = getTvLiveVideoEl();
+  if (!LiveMirrorEngine.active || !LiveMirrorEngine.ready || !url) {
+    LiveMirrorEngine.lastCastMsg = "Aguarde os primeiros 3 segundos do bloco inicial para abrir o player ao vivo.";
+    if (APP.activeSheet === "cast") renderCastSheet();
+    return;
+  }
+  if (!host || !lv) return;
+  APP.cast.previewMode = "live";
+  if (lv.getAttribute("src") !== url) {
+    lv.src = url;
+  }
+  if (titleEl) titleEl.textContent = "Espelhamento Ao Vivo (ppng.io)";
+  if (tipEl) tipEl.textContent = "Toque no ícone de Cast no canto do player ou em \"Transmitir na TV\" acima para enviar para sua Google TV.";
+  lv.controls = true;
+  closeSheet();
+  host.classList.add("preview-live");
+  host.classList.add("preview-open");
+  host.removeAttribute("aria-hidden");
+  lv.play().catch(() => {});
+}
+
 function closeTvVideoPreview() {
   const host = document.getElementById("tv-cast-video-host");
   const video = getTvCastVideoEl();
+  const lv = getTvLiveVideoEl();
   if (host) {
     host.classList.remove("preview-open");
+    host.classList.remove("preview-live");
     host.setAttribute("aria-hidden", "true");
   }
+  if (APP.cast) APP.cast.previewMode = "vod";
   if (video) {
     video.controls = false;
     if (!APP.cast.connected) {
       try { video.pause(); } catch (e) {}
+    }
+  }
+  if (lv) {
+    lv.controls = false;
+    if (!LiveMirrorEngine.tvConnected) {
+      try { lv.pause(); } catch (e) {}
     }
   }
 }
@@ -5416,7 +5487,7 @@ class PpngHlsPublisher {
     this.baseUrl = opts.baseUrl || `https://ppng.io/${this.sessionId}`;
     this.playlistUrl = `${this.baseUrl}-live.m3u8`;
     this.initUrl = `${this.baseUrl}-init.mp4`;
-    this.maxWindow = opts.maxWindow || 4;
+    this.maxWindow = opts.maxWindow || 5;
     this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(window) : null);
     this.onStats = opts.onStats || null;
 
@@ -5425,11 +5496,18 @@ class PpngHlsPublisher {
     this.windowSegs = [];
     this.initCtrl = null;
     this.playlistCtrl = null;
+    this._initLoopRunning = false;
+    this._playlistLoopRunning = false;
+    this.playlistVersion = 0;
+    this._postedPlaylistVersion = 0;
+    this._lastPlaylistAbortTs = 0;
+    this._republishTimer = null;
     this.playlistText = "";
     this.bytesSent = 0;
     this.segmentsReady = 0;
     this.tvFetches = 0;
     this.errors = 0;
+    this.lastError = "";
     this.stateLabel = "Iniciando";
   }
 
@@ -5441,11 +5519,16 @@ class PpngHlsPublisher {
 
   stop() {
     this.active = false;
+    this._initLoopRunning = false;
+    this._playlistLoopRunning = false;
+    clearTimeout(this._republishTimer);
+    this._republishTimer = null;
     this.stateLabel = "Encerrado";
     if (this.initCtrl) { try { this.initCtrl.abort(); } catch (e) {} this.initCtrl = null; }
     if (this.playlistCtrl) { try { this.playlistCtrl.abort(); } catch (e) {} this.playlistCtrl = null; }
     for (const seg of this.windowSegs) {
-      if (seg.ctrl) { try { seg.ctrl.abort(); } catch (e) {} }
+      seg.alive = false;
+      if (seg.ctrl) { try { seg.ctrl.abort(); } catch (e) {} seg.ctrl = null; }
       seg.bytes = null;
     }
     this.windowSegs = [];
@@ -5455,7 +5538,7 @@ class PpngHlsPublisher {
   setInit(bytes) {
     if (!this.active) return;
     this.initBytes = bytes;
-    this._runInitLoop();
+    if (!this._initLoopRunning) this._runInitLoop();
   }
 
   pushSegment(seg) {
@@ -5479,7 +5562,7 @@ class PpngHlsPublisher {
     }
     this._runSegLoop(entry);
     this.playlistText = Mp4HlsMuxer.buildPlaylist(this.baseUrl, this.windowSegs);
-    this.stateLabel = this.tvFetches > 0 ? "Transmitindo na TV" : "Pronto para TV";
+    this.stateLabel = this.tvFetches > 0 ? "Transmitindo (HLS)" : "Pronto para TV (HLS)";
     this._republishPlaylist();
     this._emitStats();
   }
@@ -5491,114 +5574,396 @@ class PpngHlsPublisher {
         segmentsReady: this.segmentsReady,
         tvFetches: this.tvFetches,
         errors: this.errors,
+        lastError: this.lastError,
         stateLabel: this.stateLabel,
         ready: Boolean(this.initBytes && this.windowSegs.length >= 1)
       });
     }
   }
 
-  async _postOnce(url, body, contentType, ctrl) {
-    if (!this.fetchImpl) return { ok: false, status: 0 };
-    return this.fetchImpl(url, {
+  async _postAndAwaitDone(url, body, contentType, ctrl) {
+    if (!this.fetchImpl) return { ok: false, status: 0, text: "" };
+    const res = await this.fetchImpl(url, {
       method: "POST",
       headers: { "Content-Type": contentType },
       body,
       signal: ctrl.signal,
       cache: "no-store"
     });
+    // CRITICAL: ppng.io returns HTTP 200 headers immediately and holds the body
+    // open until a GET receiver completes ("[INFO] Sent successfully!").
+    const text = res && typeof res.text === "function" ? await res.text() : "";
+    return { ok: Boolean(res && res.ok), status: res ? res.status : 0, text };
   }
 
   async _runInitLoop() {
-    let backoff = 400;
-    while (this.active && this.initBytes) {
-      const ctrl = new AbortController();
-      this.initCtrl = ctrl;
-      try {
-        const res = await this._postOnce(this.initUrl, this.initBytes, "video/mp4", ctrl);
-        if (!this.active) break;
-        if (res && res.ok) {
-          this.bytesSent += this.initBytes.byteLength;
-          this.tvFetches++;
-          backoff = 400;
-          this._emitStats();
-          await new Promise(r => setTimeout(r, 40));
-          continue;
+    if (this._initLoopRunning) return;
+    this._initLoopRunning = true;
+    let backoff = 800;
+    try {
+      while (this.active && this.initBytes) {
+        const ctrl = new AbortController();
+        this.initCtrl = ctrl;
+        try {
+          const r = await this._postAndAwaitDone(this.initUrl, this.initBytes, "video/mp4", ctrl);
+          if (!this.active) break;
+          if (r.ok && !r.text.includes("[ERROR]")) {
+            this.bytesSent += this.initBytes.byteLength;
+            this.tvFetches++;
+            this.lastError = "";
+            backoff = 800;
+            this._emitStats();
+            await new Promise(res => setTimeout(res, 60));
+            continue;
+          }
+          this.errors++;
+          this.lastError = `init HTTP ${r.status}${r.text ? ": " + r.text.trim().slice(0, 60) : ""}`;
+        } catch (e) {
+          if (!this.active) break;
+          if (e && e.name === "AbortError") break;
+          this.errors++;
+          this.lastError = e && e.message ? e.message.slice(0, 60) : "init rede";
         }
-        this.errors++;
-      } catch (e) {
-        if (!this.active || (e && e.name === "AbortError")) break;
-        this.errors++;
+        this._emitStats();
+        await new Promise(res => setTimeout(res, backoff));
+        backoff = Math.min(5000, Math.round(backoff * 1.7));
       }
-      this._emitStats();
-      await new Promise(r => setTimeout(r, backoff));
-      backoff = Math.min(4000, backoff * 2);
+    } finally {
+      this._initLoopRunning = false;
+      this.initCtrl = null;
     }
   }
 
   _republishPlaylist() {
     if (!this.active || !this.playlistText) return;
-    if (this.playlistCtrl) {
-      try { this.playlistCtrl.abort(); } catch (e) {}
-      this.playlistCtrl = null;
+    this.playlistVersion++;
+    if (!this._playlistLoopRunning) {
+      this._runPlaylistLoop();
+      return;
     }
-    this._runPlaylistLoop();
+    clearTimeout(this._republishTimer);
+    const elapsed = Date.now() - this._lastPlaylistAbortTs;
+    const waitMs = Math.max(0, 900 - elapsed);
+    const triggerAbort = () => {
+      this._republishTimer = null;
+      if (!this.active || !this.playlistCtrl) return;
+      if (this._postedPlaylistVersion === this.playlistVersion) return;
+      this._lastPlaylistAbortTs = Date.now();
+      try { this.playlistCtrl.abort(); } catch (e) {}
+    };
+    if (waitMs === 0) triggerAbort();
+    else this._republishTimer = setTimeout(triggerAbort, waitMs);
   }
 
   async _runPlaylistLoop() {
-    let backoff = 400;
-    while (this.active && this.playlistText) {
-      const ctrl = new AbortController();
-      this.playlistCtrl = ctrl;
-      const snapshot = this.playlistText;
-      try {
-        const res = await this._postOnce(this.playlistUrl, snapshot, "application/vnd.apple.mpegurl", ctrl);
-        if (!this.active || ctrl.signal.aborted) break;
-        if (res && res.ok) {
-          this.bytesSent += snapshot.length;
-          this.tvFetches++;
-          this.stateLabel = "Transmitindo na TV";
-          backoff = 400;
-          this._emitStats();
-          await new Promise(r => setTimeout(r, 40));
-          continue;
+    if (this._playlistLoopRunning) return;
+    this._playlistLoopRunning = true;
+    let backoff = 800;
+    try {
+      while (this.active && this.playlistText) {
+        const ctrl = new AbortController();
+        this.playlistCtrl = ctrl;
+        this._postedPlaylistVersion = this.playlistVersion;
+        const snapshot = this.playlistText;
+        try {
+          const r = await this._postAndAwaitDone(this.playlistUrl, snapshot, "application/vnd.apple.mpegurl", ctrl);
+          if (!this.active) break;
+          if (r.ok && !r.text.includes("[ERROR]")) {
+            this.bytesSent += snapshot.length;
+            this.tvFetches++;
+            this.stateLabel = "Transmitindo (HLS)";
+            this.lastError = "";
+            backoff = 800;
+            this._emitStats();
+            await new Promise(res => setTimeout(res, 60));
+            continue;
+          }
+          this.errors++;
+          this.lastError = `m3u8 HTTP ${r.status}${r.text ? ": " + r.text.trim().slice(0, 60) : ""}`;
+        } catch (e) {
+          if (!this.active) break;
+          if (e && e.name === "AbortError") {
+            this.playlistCtrl = null;
+            await new Promise(res => setTimeout(res, 120));
+            continue;
+          }
+          this.errors++;
+          this.lastError = e && e.message ? e.message.slice(0, 60) : "m3u8 rede";
         }
-        this.errors++;
-      } catch (e) {
-        if (!this.active || (e && e.name === "AbortError")) break;
-        this.errors++;
+        this._emitStats();
+        await new Promise(res => setTimeout(res, backoff));
+        backoff = Math.min(5000, Math.round(backoff * 1.7));
       }
-      this._emitStats();
-      await new Promise(r => setTimeout(r, backoff));
-      backoff = Math.min(4000, backoff * 2);
+    } finally {
+      this._playlistLoopRunning = false;
+      this.playlistCtrl = null;
     }
   }
 
   async _runSegLoop(entry) {
-    let backoff = 400;
-    while (this.active && entry.alive && entry.bytes && entry.reads < 4) {
+    let backoff = 800;
+    while (this.active && entry.alive && entry.bytes && entry.reads < 6) {
       const ctrl = new AbortController();
       entry.ctrl = ctrl;
       try {
-        const res = await this._postOnce(entry.url, entry.bytes, "video/mp4", ctrl);
-        if (!this.active || !entry.alive || ctrl.signal.aborted) break;
-        if (res && res.ok) {
+        const r = await this._postAndAwaitDone(entry.url, entry.bytes, "video/mp4", ctrl);
+        if (!this.active || !entry.alive) break;
+        if (r.ok && !r.text.includes("[ERROR]")) {
           this.bytesSent += entry.bytes.byteLength;
           entry.reads++;
           this.tvFetches++;
-          this.stateLabel = "Transmitindo na TV";
-          backoff = 400;
+          this.stateLabel = "Transmitindo (HLS)";
+          this.lastError = "";
+          backoff = 800;
           this._emitStats();
-          await new Promise(r => setTimeout(r, 40));
+          await new Promise(res => setTimeout(res, 60));
           continue;
         }
         this.errors++;
+        this.lastError = `seg-${entry.seq} HTTP ${r.status}${r.text ? ": " + r.text.trim().slice(0, 60) : ""}`;
       } catch (e) {
         if (!this.active || !entry.alive || (e && e.name === "AbortError")) break;
         this.errors++;
+        this.lastError = e && e.message ? e.message.slice(0, 60) : "seg rede";
       }
       this._emitStats();
-      await new Promise(r => setTimeout(r, backoff));
-      backoff = Math.min(4000, backoff * 2);
+      await new Promise(res => setTimeout(res, backoff));
+      backoff = Math.min(5000, Math.round(backoff * 1.7));
+    }
+    entry.ctrl = null;
+  }
+}
+
+class PpngLiveMp4Publisher {
+  constructor(opts = {}) {
+    const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    this.sessionId = opts.sessionId || `cadence-m-${rand}`;
+    this.playlistUrl = opts.url || `https://ppng.io/${this.sessionId}.mp4`;
+    this.streamUrl = this.playlistUrl;
+    this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(window) : null);
+    this.onStats = opts.onStats || null;
+
+    this.active = false;
+    this.initBytes = null;
+    this.firstSegBytes = null;
+    this.recentSegs = [];
+    this.probeServed = false;
+    this.skipProbe = Boolean(opts.skipProbe);
+    this._loopRunning = false;
+    this.ctrl = null;
+    this.writerCtrl = null;
+    this.pendingChunks = [];
+    this.bytesSent = 0;
+    this.segmentsReady = 0;
+    this.tvFetches = 0;
+    this.errors = 0;
+    this.lastError = "";
+    this.stateLabel = "Preparando 1º bloco…";
+  }
+
+  start() {
+    this.active = true;
+    this.stateLabel = "Preparando 1º bloco…";
+    this._emitStats();
+  }
+
+  stop() {
+    this.active = false;
+    this._loopRunning = false;
+    this.stateLabel = "Encerrado";
+    if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
+    if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
+    this.pendingChunks = [];
+    this.recentSegs = [];
+    this.initBytes = null;
+    this.firstSegBytes = null;
+  }
+
+  setInit(bytes) {
+    if (!this.active) return;
+    this.initBytes = bytes;
+    if (this.firstSegBytes && !this._loopRunning) {
+      this.stateLabel = "Pronto para TV (MP4)";
+      this._emitStats();
+      this._runLoop();
+    }
+  }
+
+  pushSegment(seg) {
+    if (!this.active || !seg || !seg.bytes || !seg.bytes.byteLength) return;
+    this.segmentsReady++;
+    this.recentSegs.push(seg.bytes);
+    while (this.recentSegs.length > 2) this.recentSegs.shift();
+
+    if (!this.firstSegBytes) {
+      this.firstSegBytes = seg.bytes;
+      if (this.initBytes) {
+        this.stateLabel = "Pronto para TV (MP4)";
+        this._emitStats();
+        if (!this._loopRunning) this._runLoop();
+      }
+      return;
+    }
+
+    if (this.probeServed || this.skipProbe) {
+      if (this.writerCtrl) {
+        try {
+          if (this.writerCtrl.desiredSize === null || this.writerCtrl.desiredSize > 0) {
+            this.writerCtrl.enqueue(seg.bytes);
+            this.bytesSent += seg.bytes.byteLength;
+            this._emitStats();
+            return;
+          }
+          // Backpressure active: keep only the freshest chunk so memory stays bounded
+          this.pendingChunks = [seg.bytes];
+          return;
+        } catch (e) {}
+      }
+      this.pendingChunks.push(seg.bytes);
+      while (this.pendingChunks.length > 2) this.pendingChunks.shift();
+    }
+    this._emitStats();
+  }
+
+  _emitStats() {
+    if (typeof this.onStats === "function") {
+      this.onStats({
+        bytesSent: this.bytesSent,
+        segmentsReady: this.segmentsReady,
+        tvFetches: this.tvFetches,
+        errors: this.errors,
+        lastError: this.lastError,
+        stateLabel: this.stateLabel,
+        ready: Boolean(this.initBytes && this.firstSegBytes)
+      });
+    }
+  }
+
+  async _runLoop() {
+    if (this._loopRunning) return;
+    this._loopRunning = true;
+    let backoff = 800;
+    try {
+      // Phase 1: Finite probe response so local <video preload="metadata"> gets moov cleanly
+      while (this.active && !this.probeServed && !this.skipProbe) {
+        if (!this.initBytes || !this.firstSegBytes) {
+          await new Promise(res => setTimeout(res, 100));
+          continue;
+        }
+        const ctrl = new AbortController();
+        this.ctrl = ctrl;
+        const probeBody = concatUint8([this.initBytes, this.firstSegBytes]);
+        try {
+          const res = await this.fetchImpl(this.playlistUrl, {
+            method: "POST",
+            headers: { "Content-Type": "video/mp4" },
+            body: probeBody,
+            signal: ctrl.signal,
+            cache: "no-store"
+          });
+          const text = res && typeof res.text === "function" ? await res.text() : "";
+          if (!this.active) break;
+          if (res && res.ok && !text.includes("[ERROR]")) {
+            this.probeServed = true;
+            this.bytesSent += probeBody.byteLength;
+            this.tvFetches++;
+            this.stateLabel = "Player pronto · Aguardando TV";
+            this.lastError = "";
+            backoff = 800;
+            this._emitStats();
+            await new Promise(res => setTimeout(res, 80));
+            break;
+          }
+          this.errors++;
+          this.lastError = `mp4 probe HTTP ${res ? res.status : 0}${text ? ": " + text.trim().slice(0, 60) : ""}`;
+        } catch (e) {
+          if (!this.active || (e && e.name === "AbortError")) break;
+          this.errors++;
+          this.lastError = e && e.message ? e.message.slice(0, 60) : "mp4 probe rede";
+        }
+        this._emitStats();
+        await new Promise(res => setTimeout(res, backoff));
+        backoff = Math.min(4000, Math.round(backoff * 1.6));
+      }
+
+      // Phase 2: Continuous ReadableStream live MP4 for Google TV / Cast receiver
+      while (this.active) {
+        if (!this.initBytes) break;
+        const ctrl = new AbortController();
+        this.ctrl = ctrl;
+        try {
+          const self = this;
+          const stream = new ReadableStream({
+            start(controller) {
+              self.writerCtrl = controller;
+              if (self.initBytes) {
+                controller.enqueue(self.initBytes);
+                self.bytesSent += self.initBytes.byteLength;
+              }
+              if (self.recentSegs.length) {
+                const latest = self.recentSegs[self.recentSegs.length - 1];
+                controller.enqueue(latest);
+                self.bytesSent += latest.byteLength;
+              }
+              while (self.pendingChunks.length) {
+                const c = self.pendingChunks.shift();
+                controller.enqueue(c);
+                self.bytesSent += c.byteLength;
+              }
+            },
+            pull(controller) {
+              if (self.pendingChunks.length > 0) {
+                const c = self.pendingChunks.shift();
+                controller.enqueue(c);
+                self.bytesSent += c.byteLength;
+                self._emitStats();
+              }
+            },
+            cancel() {
+              self.writerCtrl = null;
+            }
+          });
+          const res = await this.fetchImpl(this.playlistUrl, {
+            method: "POST",
+            headers: { "Content-Type": "video/mp4" },
+            body: stream,
+            duplex: "half",
+            signal: ctrl.signal,
+            cache: "no-store"
+          });
+          const text = res && typeof res.text === "function" ? await res.text() : "";
+          this.writerCtrl = null;
+          if (!this.active) break;
+          if (res && res.ok && !text.includes("[ERROR]")) {
+            this.tvFetches++;
+            this.stateLabel = "Transmitindo na TV (MP4)";
+            this.lastError = "";
+            backoff = 500;
+            this._emitStats();
+            await new Promise(res => setTimeout(res, 150));
+            continue;
+          }
+          this.errors++;
+          this.lastError = `mp4 HTTP ${res ? res.status : 0}${text ? ": " + text.trim().slice(0, 60) : ""}`;
+        } catch (e) {
+          this.writerCtrl = null;
+          if (!this.active || (e && e.name === "AbortError")) break;
+          this.errors++;
+          if (e instanceof TypeError) {
+            this.lastError = "Stream contínuo (duplex) indisponível; troque para HLS (.m3u8)";
+            backoff = 5000;
+          } else {
+            this.lastError = e && e.message ? e.message.slice(0, 80) : "Erro de rede";
+          }
+        }
+        this._emitStats();
+        await new Promise(res => setTimeout(res, backoff));
+        backoff = Math.min(5000, Math.round(backoff * 1.7));
+      }
+    } finally {
+      this._loopRunning = false;
+      this.ctrl = null;
+      this.writerCtrl = null;
     }
   }
 }
@@ -5609,26 +5974,30 @@ class PpngWebmPublisher {
     this.sessionId = opts.sessionId || `cadence-w-${rand}`;
     this.playlistUrl = opts.url || `https://ppng.io/${this.sessionId}.webm`;
     this.mimeType = opts.mimeType || "video/webm";
+    this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(window) : null);
     this.onStats = opts.onStats || null;
     this.active = false;
+    this._loopRunning = false;
     this.initChunk = null;
     this.queue = [];
-    this.maxQueue = 16;
+    this.maxQueue = 4;
     this.ctrl = null;
     this.writerCtrl = null;
     this.bytesSent = 0;
     this.tvFetches = 0;
     this.errors = 0;
+    this.lastError = "";
     this.stateLabel = "Pronto (WebM)";
   }
 
   start() {
     this.active = true;
-    this._runPipeLoop();
+    if (!this._loopRunning) this._runPipeLoop();
   }
 
   stop() {
     this.active = false;
+    this._loopRunning = false;
     if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
     if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
     this.queue = [];
@@ -5643,9 +6012,13 @@ class PpngWebmPublisher {
     }
     if (this.writerCtrl) {
       try {
-        this.writerCtrl.enqueue(u8);
-        this.bytesSent += u8.byteLength;
-        this._emitStats();
+        if (this.writerCtrl.desiredSize === null || this.writerCtrl.desiredSize > 0) {
+          this.writerCtrl.enqueue(u8);
+          this.bytesSent += u8.byteLength;
+          this._emitStats();
+          return;
+        }
+        this.queue = [u8];
         return;
       } catch (e) {}
     }
@@ -5660,6 +6033,7 @@ class PpngWebmPublisher {
         segmentsReady: this.queue.length + (this.initChunk ? 1 : 0),
         tvFetches: this.tvFetches,
         errors: this.errors,
+        lastError: this.lastError,
         stateLabel: this.stateLabel,
         ready: Boolean(this.initChunk)
       });
@@ -5667,56 +6041,76 @@ class PpngWebmPublisher {
   }
 
   async _runPipeLoop() {
-    let backoff = 400;
-    while (this.active) {
-      const ctrl = new AbortController();
-      this.ctrl = ctrl;
-      try {
-        const self = this;
-        const stream = new ReadableStream({
-          start(controller) {
-            self.writerCtrl = controller;
-            if (self.initChunk) {
-              controller.enqueue(self.initChunk);
-              self.bytesSent += self.initChunk.byteLength;
+    if (this._loopRunning) return;
+    this._loopRunning = true;
+    let backoff = 800;
+    try {
+      while (this.active) {
+        const ctrl = new AbortController();
+        this.ctrl = ctrl;
+        try {
+          const self = this;
+          const stream = new ReadableStream({
+            start(controller) {
+              self.writerCtrl = controller;
+              if (self.initChunk) {
+                controller.enqueue(self.initChunk);
+                self.bytesSent += self.initChunk.byteLength;
+              }
+              while (self.queue.length) {
+                const c = self.queue.shift();
+                controller.enqueue(c);
+                self.bytesSent += c.byteLength;
+              }
+            },
+            pull(controller) {
+              if (self.queue.length > 0) {
+                const c = self.queue.shift();
+                controller.enqueue(c);
+                self.bytesSent += c.byteLength;
+                self._emitStats();
+              }
+            },
+            cancel() {
+              self.writerCtrl = null;
             }
-            while (self.queue.length) {
-              const c = self.queue.shift();
-              controller.enqueue(c);
-              self.bytesSent += c.byteLength;
-            }
-          },
-          cancel() {
-            self.writerCtrl = null;
+          });
+          const res = await this.fetchImpl(this.playlistUrl, {
+            method: "POST",
+            headers: { "Content-Type": this.mimeType },
+            body: stream,
+            duplex: "half",
+            signal: ctrl.signal,
+            cache: "no-store"
+          });
+          const text = res && typeof res.text === "function" ? await res.text() : "";
+          this.writerCtrl = null;
+          if (!this.active) break;
+          if (res && res.ok && !text.includes("[ERROR]")) {
+            this.tvFetches++;
+            this.stateLabel = "Transmitindo (WebM)";
+            this.lastError = "";
+            backoff = 500;
+            this._emitStats();
+            await new Promise(r => setTimeout(r, 150));
+            continue;
           }
-        });
-        const res = await fetch(this.playlistUrl, {
-          method: "POST",
-          headers: { "Content-Type": this.mimeType },
-          body: stream,
-          duplex: "half",
-          signal: ctrl.signal,
-          cache: "no-store"
-        });
-        this.writerCtrl = null;
-        if (!this.active) break;
-        if (res && res.ok) {
-          this.tvFetches++;
-          this.stateLabel = "Transmitindo (WebM)";
-          backoff = 400;
-          this._emitStats();
-          await new Promise(r => setTimeout(r, 100));
-          continue;
+          this.errors++;
+          this.lastError = `webm HTTP ${res ? res.status : 0}${text ? ": " + text.trim().slice(0, 60) : ""}`;
+        } catch (e) {
+          this.writerCtrl = null;
+          if (!this.active || (e && e.name === "AbortError")) break;
+          this.errors++;
+          this.lastError = e && e.message ? e.message.slice(0, 80) : "Erro de rede";
         }
-        this.errors++;
-      } catch (e) {
-        this.writerCtrl = null;
-        if (!this.active || (e && e.name === "AbortError")) break;
-        this.errors++;
+        this._emitStats();
+        await new Promise(r => setTimeout(r, backoff));
+        backoff = Math.min(5000, Math.round(backoff * 1.7));
       }
-      this._emitStats();
-      await new Promise(r => setTimeout(r, backoff));
-      backoff = Math.min(4000, backoff * 2);
+    } finally {
+      this._loopRunning = false;
+      this.ctrl = null;
+      this.writerCtrl = null;
     }
   }
 }
@@ -6037,8 +6431,9 @@ const LiveMirrorEngine = {
   active: false,
   tvConnected: false,
   presetKey: "balanced",
+  protocol: "mp4",
   muteLocal: true,
-  mode: "hls",
+  mode: "mp4",
   canvas: null,
   ctx: null,
   drawTimerId: null,
@@ -6050,10 +6445,15 @@ const LiveMirrorEngine = {
   publisher: null,
   lastChunkTs: 0,
   ready: false,
+  videoMetaReady: false,
+  videoError: "",
+  tvAvailable: null,
   bytesSent: 0,
   segmentsReady: 0,
   tvFetches: 0,
   errors: 0,
+  lastError: "",
+  lastCastMsg: "",
   stateLabel: "",
 
   pickFormat() {
@@ -6067,7 +6467,9 @@ const LiveMirrorEngine = {
       "video/mp4"
     ];
     for (const m of mp4Candidates) {
-      if (MediaRecorder.isTypeSupported(m)) return { mode: "hls", mimeType: m };
+      if (MediaRecorder.isTypeSupported(m)) {
+        return { mode: this.protocol === "hls" ? "hls" : "mp4", mimeType: m };
+      }
     }
     const webmCandidates = [
       "video/webm;codecs=vp8,opus",
@@ -6099,7 +6501,11 @@ const LiveMirrorEngine = {
     const tel = document.getElementById("live-mirror-telemetry");
     if (tel && this.active) {
       const kb = (this.bytesSent / 1024).toFixed(0);
-      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras pela TV${this.errors ? ` · ${this.errors} reconexões` : ""}`;
+      const playerStatus = this.videoMetaReady
+        ? "Player pronto"
+        : (this.videoError ? `Erro player (${this.videoError})` : "Preparando player…");
+      const errHtml = this.lastError ? ` · <span style="color:var(--danger);">${this.lastError}</span>` : "";
+      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${errHtml}`;
     }
     applyCastUi();
   },
@@ -6110,7 +6516,7 @@ const LiveMirrorEngine = {
 
     const fmt = this.pickFormat();
     if (fmt.mode === "none") {
-      APP.cast.statusMsg = "Este navegador não suporta MediaRecorder para transmissão ao vivo.";
+      this.lastCastMsg = "Este navegador não suporta MediaRecorder para transmissão ao vivo.";
       if (APP.activeSheet === "cast") renderCastSheet();
       return;
     }
@@ -6137,10 +6543,15 @@ const LiveMirrorEngine = {
     this.mode = fmt.mode;
     this.mimeType = fmt.mimeType;
     this.ready = false;
+    this.videoMetaReady = false;
+    this.videoError = "";
+    this.tvAvailable = null;
     this.bytesSent = 0;
     this.segmentsReady = 0;
     this.tvFetches = 0;
     this.errors = 0;
+    this.lastError = "";
+    this.lastCastMsg = "";
     this.lastChunkTs = Date.now();
     this.stateLabel = "Gerando 1º bloco (3s)…";
 
@@ -6150,13 +6561,25 @@ const LiveMirrorEngine = {
       this.segmentsReady = s.segmentsReady;
       this.tvFetches = s.tvFetches;
       this.errors = s.errors;
+      this.lastError = s.lastError || "";
       this.stateLabel = s.stateLabel;
       this.ready = s.ready;
+      if (becameReady) {
+        armLiveVideoElement(this.getStreamUrl());
+      }
       this.updateUi();
       if (becameReady && APP.activeSheet === "cast") renderCastSheet();
     };
 
-    if (this.mode === "hls") {
+    if (this.mode === "mp4") {
+      this.publisher = new PpngLiveMp4Publisher({ onStats });
+      this.muxer = new Mp4HlsMuxer({
+        targetSegSec: 2.5,
+        onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
+        onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
+      });
+      this.publisher.start();
+    } else if (this.mode === "hls") {
       this.publisher = new PpngHlsPublisher({ onStats });
       this.muxer = new Mp4HlsMuxer({
         targetSegSec: 2.8,
@@ -6205,7 +6628,7 @@ const LiveMirrorEngine = {
           const buf = await ev.data.arrayBuffer();
           if (!this.active) return;
           const u8 = new Uint8Array(buf);
-          if (this.mode === "hls" && this.muxer) {
+          if ((this.mode === "mp4" || this.mode === "hls") && this.muxer) {
             this.muxer.push(u8);
           } else if (this.publisher && typeof this.publisher.pushChunk === "function") {
             this.publisher.pushChunk(u8);
@@ -6221,6 +6644,7 @@ const LiveMirrorEngine = {
       this.recorder = rec;
     } catch (e) {
       this.errors++;
+      this.lastError = e && e.message ? e.message.slice(0, 60) : "MediaRecorder";
       this.stateLabel = "Erro ao iniciar captura";
       this.stop();
     }
@@ -6238,6 +6662,11 @@ const LiveMirrorEngine = {
     this.active = false;
     this.tvConnected = false;
     this.ready = false;
+    this.videoMetaReady = false;
+    this.videoError = "";
+    this.tvAvailable = null;
+    this.lastError = "";
+    this.lastCastMsg = "";
     clearInterval(this.drawTimerId);
     clearInterval(this.watchdogId);
     this.drawTimerId = null;
@@ -6258,9 +6687,16 @@ const LiveMirrorEngine = {
     this.muxer = null;
     SoundEngine.stopMirrorAudio();
 
+    if (APP.cast && APP.cast.previewMode === "live") {
+      closeTvVideoPreview();
+    }
     const lv = document.getElementById("tv-live-video");
     if (lv) {
-      try { lv.pause(); lv.removeAttribute("src"); } catch (e) {}
+      try {
+        lv.pause();
+        lv.removeAttribute("src");
+        if (typeof lv.load === "function") lv.load();
+      } catch (e) {}
     }
     if (!APP.cast.connected && !APP.cast.tvMode) releaseCastWakeLock();
     this.updateUi();
@@ -6276,9 +6712,26 @@ function bindLiveVideoRemoteEvents() {
   const lv = getTvLiveVideoEl();
   if (!lv || lv.dataset.boundLive) return;
   lv.dataset.boundLive = "1";
+
+  const markReady = () => {
+    LiveMirrorEngine.videoMetaReady = true;
+    LiveMirrorEngine.videoError = "";
+    LiveMirrorEngine.updateUi();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  };
+  lv.addEventListener("loadedmetadata", markReady);
+  lv.addEventListener("canplay", markReady);
+  lv.addEventListener("error", () => {
+    const code = lv.error ? lv.error.code : 0;
+    LiveMirrorEngine.videoError = code ? `código ${code}` : "erro de formato";
+    LiveMirrorEngine.updateUi();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  });
+
   if (lv.remote && typeof lv.remote.addEventListener === "function") {
     lv.remote.addEventListener("connect", () => {
       LiveMirrorEngine.tvConnected = true;
+      LiveMirrorEngine.lastCastMsg = "";
       LiveMirrorEngine.updateUi();
       if (APP.activeSheet === "cast") renderCastSheet();
     });
@@ -6287,6 +6740,29 @@ function bindLiveVideoRemoteEvents() {
       LiveMirrorEngine.updateUi();
       if (APP.activeSheet === "cast") renderCastSheet();
     });
+  }
+  lv.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
+    LiveMirrorEngine.tvConnected = Boolean(lv.webkitCurrentPlaybackTargetIsWireless);
+    LiveMirrorEngine.updateUi();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  });
+}
+
+function armLiveVideoElement(url) {
+  if (!url) return;
+  bindLiveVideoRemoteEvents();
+  const lv = getTvLiveVideoEl();
+  if (!lv) return;
+  lv.preload = "metadata";
+  if (lv.getAttribute("src") !== url) {
+    lv.src = url;
+  }
+  if (lv.remote && typeof lv.remote.watchAvailability === "function" && !lv.dataset.watchAvail) {
+    lv.dataset.watchAvail = "1";
+    lv.remote.watchAvailability((avail) => {
+      LiveMirrorEngine.tvAvailable = avail;
+      LiveMirrorEngine.updateUi();
+    }).catch(() => {});
   }
 }
 
@@ -6304,6 +6780,12 @@ function setLiveMirrorPreset(val) {
   if (LIVE_MIRROR_PRESETS[val]) LiveMirrorEngine.presetKey = val;
 }
 
+function setLiveMirrorProtocol(val) {
+  if (val === "mp4" || val === "hls") {
+    LiveMirrorEngine.protocol = val;
+  }
+}
+
 function toggleLiveMirrorLocalMute(checked) {
   LiveMirrorEngine.muteLocal = Boolean(checked);
   if (LiveMirrorEngine.active) SoundEngine.setLocalMute(LiveMirrorEngine.muteLocal);
@@ -6314,25 +6796,27 @@ function castLiveMirrorToTv() {
   const url = LiveMirrorEngine.getStreamUrl();
   const lv = getTvLiveVideoEl();
   if (!LiveMirrorEngine.active || !url) {
-    APP.cast.statusMsg = "Inicie primeiro o espelhamento ao vivo (ppng.io) abaixo.";
+    LiveMirrorEngine.lastCastMsg = "Inicie primeiro o espelhamento ao vivo (ppng.io) abaixo.";
     renderCastSheet();
     return;
   }
   if (!LiveMirrorEngine.ready) {
-    APP.cast.statusMsg = "Aguardando os primeiros 3 segundos do bloco inicial… tente novamente em instantes.";
+    LiveMirrorEngine.lastCastMsg = "Aguardando os primeiros 3 segundos do bloco inicial… tente novamente em instantes.";
     renderCastSheet();
     return;
   }
   if (!lv) return;
+  // IMPORTANT: Do not call lv.load() right before lv.remote.prompt(); preserve
+  // already-loaded metadata and synchronous transient user activation.
   if (lv.getAttribute("src") !== url) {
     lv.src = url;
-    if (typeof lv.load === "function") { try { lv.load(); } catch (e) {} }
   }
   if (lv.remote && typeof lv.remote.prompt === "function") {
     lv.remote.prompt()
       .then(() => {
         if (lv.remote.state === "connected") {
           LiveMirrorEngine.tvConnected = true;
+          LiveMirrorEngine.lastCastMsg = "";
           LiveMirrorEngine.updateUi();
           lv.play().catch(() => {});
           if (APP.activeSheet === "cast") renderCastSheet();
@@ -6340,8 +6824,24 @@ function castLiveMirrorToTv() {
       })
       .catch((err) => {
         const name = err && err.name ? err.name : "";
-        if (name === "AbortError" || name === "NotAllowedError") return;
-        APP.cast.statusMsg = `Remote Playback (${name || "indisponível"}) para stream ao vivo. Use "Abrir no Web Video Caster" ou copie o link abaixo.`;
+        if (name === "AbortError") {
+          LiveMirrorEngine.lastCastMsg = "";
+          if (APP.activeSheet === "cast") renderCastSheet();
+          return;
+        }
+        if (name === "NotSupportedError") {
+          LiveMirrorEngine.lastCastMsg = LiveMirrorEngine.mode === "hls"
+            ? "Remote Playback (NotSupportedError) no formato HLS (.m3u8). Tente o formato 'MP4 Direto (Remote Playback)', toque em 'Abrir player ao vivo' ou use o Web Video Caster."
+            : `Remote Playback (NotSupportedError) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente 'Abrir player ao vivo' (botão Cast nativo) ou envie pelo Web Video Caster.`;
+        } else if (name === "NotFoundError") {
+          LiveMirrorEngine.lastCastMsg = "Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (NotFoundError). Você também pode tocar em 'Abrir player ao vivo' ou usar o Web Video Caster.";
+        } else if (name === "NotAllowedError") {
+          LiveMirrorEngine.lastCastMsg = "Remote Playback bloqueado pelo navegador (NotAllowedError). Toque novamente ou use 'Abrir player ao vivo' com o botão Cast nativo.";
+        } else if (name === "InvalidStateError") {
+          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (InvalidStateError, readyState=${lv.readyState}). Aguarde 2 segundos ou toque em 'Abrir player ao vivo'.`;
+        } else {
+          LiveMirrorEngine.lastCastMsg = `Remote Playback (${name || "indisponível"}) para stream ao vivo. Toque em 'Abrir player ao vivo' ou envie pelo Web Video Caster.`;
+        }
         renderCastSheet();
       });
     return;
@@ -6349,7 +6849,7 @@ function castLiveMirrorToTv() {
   if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
     try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
   }
-  APP.cast.statusMsg = "Remote Playback indisponível neste navegador. Envie pelo Web Video Caster ou copie o link ao vivo.";
+  LiveMirrorEngine.lastCastMsg = "Remote Playback indisponível neste navegador. Toque em 'Abrir player ao vivo', envie pelo Web Video Caster ou copie o link ao vivo.";
   renderCastSheet();
 }
 
@@ -6364,7 +6864,7 @@ async function copyLiveMirrorUrl() {
       copied = true;
     }
   } catch (e) {}
-  APP.cast.statusMsg = copied ? "Link ao vivo copiado: " + url : "Link ao vivo: " + url;
+  LiveMirrorEngine.lastCastMsg = copied ? "Link ao vivo copiado: " + url : "Link ao vivo: " + url;
   if (APP.activeSheet === "cast") renderCastSheet();
 }
 
@@ -6381,6 +6881,12 @@ function renderCastSheet() {
   const live = LiveMirrorEngine;
   const liveUrl = live.getStreamUrl();
   const liveWvcUrl = liveUrl ? `wvc-x-callback://open?url=${encodeURIComponent(liveUrl)}&secure_uri=true` : "#";
+  const playerStatus = live.videoMetaReady
+    ? "Player pronto"
+    : (live.videoError ? `Erro player (${live.videoError})` : "Preparando player…");
+  const modeTag = live.active
+    ? (live.mode === "mp4" ? "MP4 Ao Vivo" : (live.mode === "hls" ? "HLS Ao Vivo" : "WebM Ao Vivo"))
+    : "Experimental";
 
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px;">
@@ -6432,7 +6938,7 @@ function renderCastSheet() {
       <div class="cast-mode-card ${live.active ? 'is-live' : ''}">
         <div class="row-between">
           <strong style="font-size:14px;">Modo 2 · Espelhar Site Ao Vivo (ppng.io)</strong>
-          <span class="tag">${live.active ? (live.mode === "hls" ? "HLS Ao Vivo" : "WebM Ao Vivo") : "Experimental"}</span>
+          <span class="tag">${modeTag}</span>
         </div>
         <p class="t-muted" style="font-size:12px;">Transmite em tempo real a tela do treino (vídeo, onda, timer, abas e som) direto do celular via ppng.io.</p>
 
@@ -6442,19 +6948,33 @@ function renderCastSheet() {
               <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
             `).join("")}
           </select>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
-            <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
-            <span>Silenciar celular</span>
-          </label>
+          <select id="live-mirror-protocol" onchange="setLiveMirrorProtocol(this.value)" ${live.active ? "disabled" : ""}>
+            <option value="mp4" ${live.protocol === "mp4" ? "selected" : ""}>MP4 Direto (Remote Playback)</option>
+            <option value="hls" ${live.protocol === "hls" ? "selected" : ""}>HLS Ao Vivo (.m3u8 · WVC/TV)</option>
+          </select>
         </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
+          <span>Silenciar som no celular enquanto espelha na TV</span>
+        </label>
+
+        ${live.lastCastMsg ? `
+          <div class="callout-note" style="border-left-color:var(--warn);font-size:12px;">
+            ${live.lastCastMsg}
+          </div>
+        ` : ""}
 
         ${live.active ? `
           <div class="cast-telemetry" id="live-mirror-telemetry">
-            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> · <strong>${live.tvFetches}</strong> leituras pela TV
+            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> enviados · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
           </div>
           <button class="btn btn-primary btn-block" onclick="castLiveMirrorToTv()">
             ${ICONS.cast}
-            <span>${live.ready ? "2. Enviar transmissão ao vivo para TV" : "Aguardando 1º bloco (3s)…"}</span>
+            <span>${!live.ready ? "Aguardando 1º bloco (3s)…" : (live.videoMetaReady ? "2. Enviar transmissão ao vivo para TV" : "2. Enviar transmissão ao vivo para TV (Carregando…)")}</span>
+          </button>
+          <button class="btn btn-block" onclick="openLiveVideoPreview()">
+            ${ICONS.play}
+            <span>Abrir player ao vivo (com botão Cast nativo)</span>
           </button>
           <a class="btn btn-block" href="${liveWvcUrl}" style="text-decoration:none;">
             ${ICONS.external}
