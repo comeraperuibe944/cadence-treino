@@ -6239,316 +6239,361 @@ class PpngWebmPublisher {
   }
 }
 
-function drawRoundedRect(ctx, x, y, w, h, r, fill, stroke, lineW = 2) {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, r);
-  else ctx.rect(x, y, w, h);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW; ctx.stroke(); }
+function buildDomSnapshotCss(rawCss, vh) {
+  const safeVh = Math.max(240, Math.round(Number(vh) || 844));
+  let css = String(rawCss || "");
+  css = css.replace(/:root\b/g, ":root, .live-snap-root");
+  css = css.replace(/\b100dvh\b/g, `${safeVh}px`);
+  css = css.replace(/\b100vh\b/g, `${safeVh}px`);
+  css = css.replace(/\]\]>/g, "] ]>");
+  return css;
 }
 
-function drawWrappedCanvasText(ctx, text, x, y, maxW, lineH, maxLines = 3) {
-  const words = String(text || "").split(/\s+/);
-  let cur = "";
-  let line = 0;
-  for (let i = 0; i < words.length; i++) {
-    const cand = cur ? `${cur} ${words[i]}` : words[i];
-    if (ctx.measureText(cand).width <= maxW) {
-      cur = cand;
-    } else {
-      if (cur) {
-        ctx.fillText(cur, x, y + line * lineH);
-        line++;
-        if (line >= maxLines) return;
+const DomMirrorCapture = {
+  active: false,
+  baseCss: "",
+  snapshotImg: null,
+  snapVw: 0,
+  snapVh: 0,
+  inFlight: false,
+  dirty: false,
+  lastSnapTs: 0,
+  lastTap: null,
+  timerId: null,
+  observer: null,
+  serializer: null,
+  _handlers: null,
+
+  _markDirty() {
+    this.dirty = true;
+  },
+
+  _syncFormState(origRoot, cloneRoot) {
+    const origInputs = origRoot.querySelectorAll("input, select, textarea");
+    const cloneInputs = cloneRoot.querySelectorAll("input, select, textarea");
+    const len = Math.min(origInputs.length, cloneInputs.length);
+    for (let i = 0; i < len; i++) {
+      const o = origInputs[i];
+      const c = cloneInputs[i];
+      const tag = o.tagName;
+      if (tag === "INPUT") {
+        const type = (o.type || "").toLowerCase();
+        if (type === "checkbox" || type === "radio") {
+          if (o.checked) c.setAttribute("checked", "checked");
+          else c.removeAttribute("checked");
+        } else {
+          c.setAttribute("value", o.value || "");
+        }
+      } else if (tag === "TEXTAREA") {
+        c.textContent = o.value || "";
+      } else if (tag === "SELECT") {
+        const idx = o.selectedIndex;
+        const opts = c.querySelectorAll("option");
+        for (let k = 0; k < opts.length; k++) {
+          if (k === idx) opts[k].setAttribute("selected", "selected");
+          else opts[k].removeAttribute("selected");
+        }
       }
-      cur = words[i];
+    }
+  },
+
+  _sanitizeCloneMedia(cloneRoot) {
+    const imgs = cloneRoot.querySelectorAll("img");
+    for (let i = 0; i < imgs.length; i++) {
+      const im = imgs[i];
+      const s = im.getAttribute("src") || "";
+      if (/^https?:/i.test(s) && !s.startsWith(window.location.origin)) {
+        im.removeAttribute("src");
+        im.style.background = "#E2E5E9";
+      }
+    }
+    const vids = cloneRoot.querySelectorAll("video");
+    for (let i = 0; i < vids.length; i++) {
+      const v = vids[i];
+      v.removeAttribute("src");
+      v.removeAttribute("poster");
+      v.style.background = "#0E1114";
+    }
+    const srcs = cloneRoot.querySelectorAll("video source");
+    for (let i = 0; i < srcs.length; i++) {
+      srcs[i].remove();
+    }
+  },
+
+  _syncScrollOffsets(origRoot, cloneRoot, isSheet = false) {
+    if (!isSheet) {
+      const sy = Math.round(window.scrollY || window.pageYOffset || 0);
+      if (sy > 0) {
+        const hdr = cloneRoot.querySelector(".app-header");
+        if (hdr) {
+          hdr.style.position = "relative";
+          hdr.style.zIndex = "30";
+        }
+        const mc = cloneRoot.querySelector(".main-content");
+        if (mc) {
+          mc.style.position = "relative";
+          mc.style.zIndex = "1";
+          mc.style.transform = `translateY(-${sy}px)`;
+        }
+      }
+    } else {
+      const origPanel = origRoot.querySelector(".sheet-panel");
+      const clonePanel = cloneRoot.querySelector(".sheet-panel");
+      const cloneBody = cloneRoot.querySelector("#sheet-body");
+      if (origPanel && clonePanel && cloneBody) {
+        const st = Math.round(origPanel.scrollTop || 0);
+        if (st > 0) {
+          clonePanel.style.overflow = "hidden";
+          cloneBody.style.transform = `translateY(-${st}px)`;
+        }
+      }
+    }
+    const scrollSel = ".workout-stage, .tv-remote-panel";
+    const origScrolls = origRoot.querySelectorAll(scrollSel);
+    const cloneScrolls = cloneRoot.querySelectorAll(scrollSel);
+    const n = Math.min(origScrolls.length, cloneScrolls.length);
+    for (let i = 0; i < n; i++) {
+      const st = Math.round(origScrolls[i].scrollTop || 0);
+      if (st > 0) {
+        cloneScrolls[i].style.overflow = "hidden";
+        const kids = cloneScrolls[i].children;
+        for (let j = 0; j < kids.length; j++) {
+          kids[j].style.transform = `translateY(-${st}px)`;
+        }
+      }
+    }
+  },
+
+  start() {
+    if (this.active) return;
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const styleEl = document.head && document.head.querySelector("style");
+    this.baseCss = styleEl ? styleEl.textContent : "";
+    this.serializer = typeof XMLSerializer === "function" ? new XMLSerializer() : null;
+    this.active = true;
+    this.inFlight = false;
+    this.dirty = true;
+    this.lastSnapTs = 0;
+
+    const mark = () => { this.dirty = true; };
+    const onPointerDown = (ev) => {
+      this.dirty = true;
+      if (ev && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
+        this.lastTap = { x: ev.clientX, y: ev.clientY, ts: Date.now() };
+      }
+    };
+    this._handlers = { mark, onPointerDown };
+
+    const shell = document.getElementById("app-shell");
+    const sheet = document.getElementById("sheet-backdrop");
+    if (typeof MutationObserver === "function") {
+      this.observer = new MutationObserver(mark);
+      const obsOpts = { childList: true, subtree: true, attributes: true, characterData: true };
+      if (shell) this.observer.observe(shell, obsOpts);
+      if (sheet) this.observer.observe(sheet, obsOpts);
+    }
+
+    window.addEventListener("scroll", mark, true);
+    document.addEventListener("input", mark, true);
+    document.addEventListener("change", mark, true);
+    document.addEventListener("click", mark, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+
+    this.captureNow();
+    this.timerId = setInterval(() => {
+      if (!this.active || this.inFlight) return;
+      if (this.dirty || Date.now() - this.lastSnapTs > 1500) {
+        this.dirty = false;
+        this.captureNow();
+      }
+    }, 320);
+  },
+
+  stop() {
+    this.active = false;
+    this.inFlight = false;
+    this.dirty = false;
+    clearInterval(this.timerId);
+    this.timerId = null;
+    if (this.observer) {
+      try { this.observer.disconnect(); } catch (e) {}
+      this.observer = null;
+    }
+    if (this._handlers && typeof window !== "undefined") {
+      window.removeEventListener("scroll", this._handlers.mark, true);
+      document.removeEventListener("input", this._handlers.mark, true);
+      document.removeEventListener("change", this._handlers.mark, true);
+      document.removeEventListener("click", this._handlers.mark, true);
+      document.removeEventListener("pointerdown", this._handlers.onPointerDown, true);
+      this._handlers = null;
+    }
+    this.snapshotImg = null;
+    this.lastTap = null;
+  },
+
+  captureNow() {
+    if (!this.active || this.inFlight || !this.serializer) return;
+    const shell = document.getElementById("app-shell");
+    if (!shell) return;
+    const vw = Math.max(240, Math.round(window.innerWidth || 390));
+    const vh = Math.max(240, Math.round(window.innerHeight || 844));
+    this.inFlight = true;
+
+    try {
+      const wrapper = document.createElement("div");
+      wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      wrapper.className = "live-snap-root";
+      wrapper.style.cssText = `width:${vw}px;height:${vh}px;overflow:hidden;position:relative;background:var(--backdrop,#EFEFEB);color:var(--ink-1,#141619);font-family:var(--font-sans);`;
+
+      const appClone = shell.cloneNode(true);
+      this._syncFormState(shell, appClone);
+      this._sanitizeCloneMedia(appClone);
+      this._syncScrollOffsets(shell, appClone, false);
+      wrapper.appendChild(appClone);
+
+      const sheet = document.getElementById("sheet-backdrop");
+      if (sheet && sheet.classList.contains("open")) {
+        const sheetClone = sheet.cloneNode(true);
+        this._syncFormState(sheet, sheetClone);
+        this._sanitizeCloneMedia(sheetClone);
+        this._syncScrollOffsets(sheet, sheetClone, true);
+        wrapper.appendChild(sheetClone);
+      }
+
+      const xhtml = this.serializer.serializeToString(wrapper);
+      const css = buildDomSnapshotCss(this.baseCss, vh);
+      const svgXml =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="0 0 ${vw} ${vh}">` +
+        `<style><![CDATA[${css}]]></style>` +
+        `<foreignObject x="0" y="0" width="${vw}" height="${vh}">${xhtml}</foreignObject>` +
+        `</svg>`;
+
+      // Strictly Data URL (never blob: URL) so Chrome keeps the canvas origin-clean.
+      const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgXml);
+      const img = new Image();
+      img.onload = () => {
+        if (this.active) {
+          this.snapshotImg = img;
+          this.snapVw = vw;
+          this.snapVh = vh;
+          this.lastSnapTs = Date.now();
+        }
+        this.inFlight = false;
+      };
+      img.onerror = () => {
+        this.inFlight = false;
+      };
+      img.src = dataUrl;
+    } catch (e) {
+      this.inFlight = false;
     }
   }
-  if (cur && line < maxLines) ctx.fillText(cur, x, y + line * lineH);
+};
+
+function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
+  const vw = vid.videoWidth;
+  const vh = vid.videoHeight;
+  if (!vw || !vh || dw <= 0 || dh <= 0) return;
+  let fit = "contain";
+  try {
+    fit = window.getComputedStyle(vid).objectFit || "contain";
+  } catch (e) {}
+  if (fit === "fill") {
+    ctx.drawImage(vid, dx, dy, dw, dh);
+    return;
+  }
+  const scale = fit === "cover" ? Math.max(dw / vw, dh / vh) : Math.min(dw / vw, dh / vh);
+  const rw = vw * scale;
+  const rh = vh * scale;
+  const rx = dx + (dw - rw) / 2;
+  const ry = dy + (dh - rh) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(dx, dy, dw, dh);
+  ctx.clip();
+  ctx.drawImage(vid, rx, ry, rw, rh);
+  ctx.restore();
 }
 
 function renderLiveMirrorFrame(canvas, ctx) {
   const cw = canvas.width;
   const ch = canvas.height;
-  const sx = cw / 1920;
-  const sy = ch / 1080;
-  ctx.save();
-  ctx.scale(sx, sy);
+  ctx.fillStyle = "#EFEFEB";
+  ctx.fillRect(0, 0, cw, ch);
 
-  const W = 1920, H = 1080;
-  ctx.fillStyle = "#0E1114";
-  ctx.fillRect(0, 0, W, H);
-
-  // Header
-  drawRoundedRect(ctx, 56, 30, 156, 48, 12, "#19A974");
-  ctx.fillStyle = "#0A0E0C";
-  ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("CADENCE", 134, 62);
-
-  drawRoundedRect(ctx, 228, 34, 134, 40, 20, "#102A22", "#19A974", 2);
-  ctx.fillStyle = "#22C55E";
-  ctx.beginPath();
-  ctx.arc(250, 54, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#E7F7F0";
-  ctx.font = "800 17px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("AO VIVO", 266, 60);
-
-  const day = WORKOUT_PLAN[APP.selectedDayIdx] || WORKOUT_PLAN[0];
-  ctx.fillStyle = "#F4F6F8";
-  ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(day ? day.title : "Cadence", 384, 64);
-
-  ctx.strokeStyle = "#262D38";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(56, 104);
-  ctx.lineTo(W - 56, 104);
-  ctx.stroke();
-
-  // 1. Debrief Post-Workout Sheet Live Mirror
-  if (APP.activeSheet === "debrief" && window.__pendingDebrief) {
-    const p = window.__pendingDebrief;
-    drawRoundedRect(ctx, 220, 170, W - 440, H - 300, 32, "#161B22", "#19A974", 3);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 24px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("CHECK-IN PÓS-TREINO", W / 2, 245);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 54px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(p.title || "Treino Concluído!", W / 2, 325);
-    ctx.fillStyle = "#19A974";
-    ctx.font = "700 36px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`${p.kcal} kcal   ·   +${p.xp} XP`, W / 2, 415);
-
-    const rir = document.getElementById("debrief-rir")?.value || "1-2";
-    const doms = document.getElementById("debrief-doms")?.value || "2";
-    drawRoundedRect(ctx, 460, 490, 460, 140, 20, "#101419", "#262D38", 2);
-    drawRoundedRect(ctx, 1000, 490, 460, 140, 20, "#101419", "#262D38", 2);
-    ctx.fillStyle = "#9CA3AF";
-    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("Esforço (RIR)", 690, 540);
-    ctx.fillText("Dor muscular (0-4)", 1230, 540);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 38px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`RIR ${rir}`, 690, 595);
-    ctx.fillText(`Nível ${doms}`, 1230, 595);
-
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "400 26px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("Responda no celular para salvar a sessão e atualizar sua ofensiva", W / 2, 740);
-    ctx.restore();
-    return;
-  }
-
-  // 2. Timer / Corda Sheet Live Mirror
-  if (APP.activeSheet === "timer" && (APP.restTimer.active || APP.ropeTimer.active)) {
-    drawRoundedRect(ctx, 320, 200, W - 640, H - 360, 32, "#161B22", "#38BDF8", 3);
-    ctx.textAlign = "center";
-    if (APP.ropeTimer.active) {
-      const rt = APP.ropeTimer;
-      ctx.fillStyle = rt.phase === "work" ? "#E8713A" : "#38BDF8";
-      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(`CORDA · ROUND ${rt.currentRound}/${rt.rounds} · ${rt.phase === "work" ? "PULAR" : "PAUSA"}`, W / 2, 320);
-      ctx.fillStyle = "#F4F6F8";
-      ctx.font = "800 180px ui-monospace, Menlo, monospace";
-      ctx.fillText(formatTime(rt.remainingSec), W / 2, 560);
-    } else {
-      const r = APP.restTimer;
-      ctx.fillStyle = "#38BDF8";
-      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(r.label || "DESCANSO", W / 2, 320);
-      ctx.fillStyle = "#F4F6F8";
-      ctx.font = "800 180px ui-monospace, Menlo, monospace";
-      ctx.fillText(formatTime(r.remainingSec), W / 2, 560);
-    }
-    ctx.restore();
-    return;
-  }
-
-  // 3. Active Workout Live Mirror (Exact DOM Video + Cadence Canvas + Timers)
-  if (APP.workoutActive && day && day.exercises && day.exercises.length) {
-    const ex = getCurrentActiveExercise() || day.exercises[0];
-    const p = APP.player || {};
-    const totalEx = day.exercises.length;
-    const exNum = Math.min(totalEx, (APP.activeExIdx || 0) + 1);
-
-    const pillTxt = `EXERCÍCIO ${exNum} / ${totalEx}`;
-    drawRoundedRect(ctx, 1340, 32, 220, 44, 12, "#161B22", "#262D38", 2);
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(pillTxt, 1450, 62);
-
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "700 26px ui-monospace, Menlo, monospace";
-    ctx.textAlign = "right";
-    ctx.fillText(formatTime(APP.workoutElapsedSec || 0), W - 56, 63);
-
-    // Left card: Exercise Demo + How-To
-    drawRoundedRect(ctx, 56, 130, 900, 808, 24, "#161B22", "#262D38", 2);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
-    drawWrappedCanvasText(ctx, ex.name, 84, 184, 836, 40, 2);
-
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "600 21px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`${ex.equip || ""} · ${ex.targetLabel || ""}`.replace(/^\s*·\s*/, ""), 84, 250);
-
-    // Video Viewport
-    drawRoundedRect(ctx, 84, 278, 844, 474, 16, "#0B0E11", "#262D38", 2);
-    const demoVid = document.querySelector(".workout-stage video.demo-video");
-    if (demoVid && demoVid.readyState >= 2 && demoVid.videoWidth > 0 && demoVid.videoHeight > 0) {
-      const vw = demoVid.videoWidth;
-      const vh = demoVid.videoHeight;
-      const scale = Math.min(844 / vw, 474 / vh);
-      const dw = vw * scale;
-      const dh = vh * scale;
-      const dx = 84 + (844 - dw) / 2;
-      const dy = 278 + (474 - dh) / 2;
-      ctx.save();
-      if (p.phase && p.phase !== "work") ctx.globalAlpha = 0.52;
-      ctx.drawImage(demoVid, dx, dy, dw, dh);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = "#6B7280";
-      ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Demonstração em vídeo", 506, 520);
-      ctx.textAlign = "left";
-    }
-
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 18px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("TÉCNICA", 84, 792);
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "400 24px -apple-system, BlinkMacSystemFont, sans-serif";
-    const howto = EXERCISE_HOWTO[ex.animKey] || (ex.cues && ex.cues[0]) || "";
-    drawWrappedCanvasText(ctx, howto, 84, 828, 836, 34, 3);
-
-    // Right card: Live Phase + Timer + Live Cadence Wave Canvas
-    drawRoundedRect(ctx, 984, 130, 880, 808, 24, "#161B22", "#262D38", 2);
-    const phaseTxt = (document.getElementById("cad-phase")?.textContent) || (p.phase || "TREINO").toUpperCase();
-    const isRest = p.phase === "rest";
-    const isPrep = p.phase === "prep";
-    const isSwitch = p.phase === "switch";
-    const pFg = isRest ? "#38BDF8" : (isPrep ? "#F5B73B" : (isSwitch ? "#E8713A" : "#19A974"));
-    const pBg = isRest ? "#143040" : (isPrep ? "#3E2F12" : (isSwitch ? "#402216" : "#14382C"));
-
-    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
-    const bw = Math.max(170, Math.min(430, ctx.measureText(phaseTxt).width + 44));
-    drawRoundedRect(ctx, 1016, 162, bw, 54, 16, pBg, pFg, 2);
-    ctx.fillStyle = pFg;
-    ctx.textAlign = "left";
-    ctx.fillText(phaseTxt, 1038, 198);
-
-    const setLine = p.mode === "interval"
-      ? `Round ${(p.setIdx || 0) + 1} de ${p.totalSets || 1}`
-      : p.mode === "reps" && p.phase === "work"
-        ? `Série ${(p.setIdx || 0) + 1}/${p.totalSets || 1} · Rep ${Math.min(CadenceEngine.repCount || 0, p.repsVal || 10)}/${p.repsVal || 10} · ${(CadenceEngine.speed || 1).toFixed(1)}x`
-        : `Série ${(p.setIdx || 0) + 1} de ${p.totalSets || 1}${p.side === "left" ? " · Lado Esquerdo" : (p.side === "right" ? " · Lado Direito" : "")}`;
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "600 25px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(setLine, 1018, 266);
-
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 100px ui-monospace, Menlo, monospace";
-    ctx.textAlign = "right";
-    ctx.fillText(formatTime(p.remainingSec || 0), 1832, 258);
-
-    // Live Cadence Canvas
-    drawRoundedRect(ctx, 1016, 376, 816, 404, 18, "#FAFAF8", "#262D38", 2);
-    const cadCanvas = document.getElementById("cadence-canvas");
-    if (cadCanvas && cadCanvas.width > 0 && cadCanvas.height > 0) {
-      ctx.drawImage(cadCanvas, 1016, 376, 816, 404);
-    }
-
-    // Live Cue Box
-    drawRoundedRect(ctx, 1016, 814, 816, 92, 14, "#101419", "#262D38", 1.5);
-    drawRoundedRect(ctx, 1016, 814, 8, 92, 4, pFg);
-    const cueTxt = (document.getElementById("cad-cue")?.textContent) || "Siga o ritmo na onda";
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "left";
-    drawWrappedCanvasText(ctx, cueTxt, 1044, 856, 768, 32, 2);
-
-    // Footer + live progress
-    const nextEx = day.exercises[(APP.activeExIdx || 0) + 1];
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(
-      nextEx ? `A SEGUIR: ${nextEx.name} (${nextEx.sets}× ${nextEx.targetLabel})` : "ÚLTIMO EXERCÍCIO DO TREINO!",
-      56, 990
-    );
-    drawRoundedRect(ctx, 56, 1014, 1808, 16, 8, "#1E242D");
-    const progPct = calcOptimisticWorkoutProgress();
-    const fillW = Math.max(12, Math.round(1808 * Math.max(0, Math.min(1, progPct / 100))));
-    drawRoundedRect(ctx, 56, 1014, fillW, 16, 8, "#19A974");
-    ctx.restore();
-    return;
-  }
-
-  // 4. Browsing Tabs Live Mirror (Treino Home / Corpo / Progresso / Guia)
-  drawRoundedRect(ctx, 56, 134, W - 112, H - 190, 28, "#161B22", "#262D38", 2);
-  ctx.textAlign = "left";
-  if (APP.activeTab === "progresso") {
-    const rank = getRankInfo(APP.state.xp);
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("PROGRESSO E OFENSIVA", 104, 210);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 54px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`${APP.state.streak} dias seguidos · ${APP.state.xp} XP`, 104, 288);
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "600 30px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`Patente: ${rank.current.name} · ${APP.state.history.length} sessões registradas · ${APP.state.totalKcal} kcal`, 104, 354);
-  } else if (APP.activeTab === "corpo") {
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("CORPO E MEDIDAS", 104, 210);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 50px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`${(APP.state.profile.heightCm / 100).toFixed(2).replace(".", ",")} m · ${APP.state.profile.weightKg} kg`, 104, 286);
-    ctx.fillStyle = "#A8B0BC";
-    ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("Postura, circunferências e recuperação muscular", 104, 348);
-  } else if (APP.activeTab === "guia") {
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("GUIA CIENTÍFICO", 104, 210);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 44px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText("Protocolo, DOMS, proteína e progressão de carga", 104, 286);
+  if (DomMirrorCapture.snapshotImg && DomMirrorCapture.snapVw > 0 && DomMirrorCapture.snapVh > 0) {
+    const sw = DomMirrorCapture.snapVw;
+    const sh = DomMirrorCapture.snapVh;
+    const scale = Math.min(cw / sw, ch / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const dx = (cw - dw) / 2;
+    const dy = (ch - dh) / 2;
+    ctx.drawImage(DomMirrorCapture.snapshotImg, dx, dy, dw, dh);
   } else {
-    ctx.fillStyle = "#19A974";
-    ctx.font = "800 24px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`DIA SELECIONADO · ${day.estMin} MIN · ${day.exercises.length} EXERCÍCIOS`, 104, 206);
-    ctx.fillStyle = "#F4F6F8";
-    ctx.font = "800 46px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(day.title, 104, 270);
-    day.exercises.slice(0, 7).forEach((item, idx) => {
-      const done = isExerciseDone(item);
-      const ry = 328 + idx * 82;
-      drawRoundedRect(ctx, 104, ry, W - 208, 68, 14, "#101419", done ? "#19A974" : "#262D38", 1.5);
-      ctx.fillStyle = done ? "#19A974" : "#F4F6F8";
-      ctx.font = "700 26px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(`${idx + 1}. ${item.name}`, 132, ry + 43);
-      ctx.fillStyle = "#A8B0BC";
-      ctx.textAlign = "right";
-      ctx.fillText(`${item.sets}× ${item.targetLabel}`, W - 132, ry + 43);
-      ctx.textAlign = "left";
-    });
+    ctx.fillStyle = "#157F5C";
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Espelhando tela do celular…", cw / 2, ch / 2);
   }
-  ctx.restore();
+
+  const vw = Math.max(1, (typeof window !== "undefined" && window.innerWidth) || DomMirrorCapture.snapVw || cw);
+  const vh = Math.max(1, (typeof window !== "undefined" && window.innerHeight) || DomMirrorCapture.snapVh || ch);
+  const scale = Math.min(cw / vw, ch / vh);
+  const ox = (cw - vw * scale) / 2;
+  const oy = (ch - vh * scale) / 2;
+
+  const sheetOpen = typeof document !== "undefined" && Boolean(document.getElementById("sheet-backdrop")?.classList.contains("open"));
+  if (!sheetOpen && typeof document !== "undefined") {
+    const shell = document.getElementById("app-shell");
+    if (shell) {
+      const videos = shell.querySelectorAll("video");
+      for (let i = 0; i < videos.length; i++) {
+        const v = videos[i];
+        if (!v || v.id === "tv-cast-video" || v.id === "tv-live-video") continue;
+        if (v.readyState < 2 || v.videoWidth <= 0) continue;
+        const r = v.getBoundingClientRect();
+        if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
+        drawObjectFitVideo(ctx, v, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
+      }
+
+      const canvases = shell.querySelectorAll("canvas");
+      for (let i = 0; i < canvases.length; i++) {
+        const c = canvases[i];
+        if (!c || c === canvas || c.width <= 0 || c.height <= 0) continue;
+        const r = c.getBoundingClientRect();
+        if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
+        ctx.drawImage(c, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
+      }
+    }
+  }
+
+  // Subtle touch ripple on phone taps (350ms fade)
+  const tap = DomMirrorCapture.lastTap;
+  if (tap) {
+    const age = Date.now() - tap.ts;
+    if (age >= 0 && age < 350) {
+      const t = age / 350;
+      const radius = (8 + 20 * t) * scale;
+      ctx.save();
+      ctx.strokeStyle = `rgba(21, 127, 92, ${(1 - t) * 0.75})`;
+      ctx.fillStyle = `rgba(21, 127, 92, ${(1 - t) * 0.2})`;
+      ctx.lineWidth = Math.max(2, 2.5 * scale);
+      ctx.beginPath();
+      ctx.arc(ox + tap.x * scale, oy + tap.y * scale, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (age >= 350) {
+      DomMirrorCapture.lastTap = null;
+    }
+  }
 }
 
 const LIVE_MIRROR_PRESETS = {
-  low:      { w: 960,  h: 540,  fps: 10, bps: 400000,  label: "540p Leve (10 fps)" },
-  balanced: { w: 1280, h: 720,  fps: 12, bps: 650000,  label: "720p Estável (12 fps)" },
-  high:     { w: 1920, h: 1080, fps: 15, bps: 1100000, label: "1080p Alto (15 fps)" }
+  low:      { maxDim: 640,  fps: 10, bps: 400000,  label: "Leve (640p · 10 fps)" },
+  balanced: { maxDim: 854,  fps: 12, bps: 650000,  label: "Estável (854p · 12 fps)" },
+  high:     { maxDim: 1080, fps: 15, bps: 1100000, label: "Alto (1080p · 15 fps)" }
 };
 
 const LiveMirrorEngine = {
@@ -6617,8 +6662,7 @@ const LiveMirrorEngine = {
     if (pill) pill.classList.toggle("open", Boolean(this.active));
     if (pillTxt && this.active) {
       const kb = Math.round((this.bytesSent || 0) / 1024);
-      const pInfo = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
-      const shortRes = pInfo.w === 1920 ? "1080p" : (pInfo.w === 1280 ? "720p" : "540p");
+      const shortRes = this.canvas ? `${this.canvas.width}×${this.canvas.height}` : "LIVE";
       pillTxt.textContent = this.tvConnected
         ? `TV AO VIVO · ${shortRes} · ${kb} KB`
         : `${this.ready ? "AO VIVO PRONTO" : "PREPARANDO"} · ${shortRes} · ${kb} KB`;
@@ -6649,8 +6693,16 @@ const LiveMirrorEngine = {
       this.canvas = document.createElement("canvas");
       this.ctx = this.canvas.getContext("2d", { alpha: false });
     }
-    this.canvas.width = preset.w;
-    this.canvas.height = preset.h;
+    const vw = Math.max(240, (typeof window !== "undefined" && window.innerWidth) || 390);
+    const vh = Math.max(240, (typeof window !== "undefined" && window.innerHeight) || 844);
+    const maxDim = preset.maxDim || 854;
+    const scale = maxDim / Math.max(vw, vh);
+    const cw = Math.max(240, (Math.round(vw * scale) + 1) & ~1);
+    const ch = Math.max(240, (Math.round(vh * scale) + 1) & ~1);
+    this.canvas.width = cw;
+    this.canvas.height = ch;
+
+    DomMirrorCapture.start();
     renderLiveMirrorFrame(this.canvas, this.ctx);
 
     const vStream = this.canvas.captureStream(preset.fps);
@@ -6795,6 +6847,7 @@ const LiveMirrorEngine = {
     clearInterval(this.watchdogId);
     this.drawTimerId = null;
     this.watchdogId = null;
+    DomMirrorCapture.stop();
 
     if (this.recorder) {
       try { if (this.recorder.state !== "inactive") this.recorder.stop(); } catch (e) {}
@@ -7016,16 +7069,16 @@ function castLiveMirrorToTv() {
         }
         if (name === "NotSupportedError") {
           LiveMirrorEngine.lastCastMsg = LiveMirrorEngine.mode === "hls"
-            ? `Remote Playback (${diag}) no formato HLS (.m3u8). Tente 'MP4 Direto (Remote Playback)', toque em 'Abrir player ao vivo' ou use o Web Video Caster.`
-            : `Remote Playback (${diag}) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente 'Abrir player ao vivo' (botão Cast nativo) ou envie pelo Web Video Caster.`;
+            ? `Remote Playback (${diag}) no formato HLS (.m3u8). Tente 'MP4 Direto (Remote Playback)' ou use o Web Video Caster.`
+            : `Remote Playback (${diag}) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente novamente ou envie pelo Web Video Caster.`;
         } else if (name === "NotFoundError") {
-          LiveMirrorEngine.lastCastMsg = `Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (${diag}). Você também pode tocar em 'Abrir player ao vivo' ou usar o Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (${diag}). Confira o Wi-Fi da TV ou use o Web Video Caster.`;
         } else if (name === "NotAllowedError") {
-          LiveMirrorEngine.lastCastMsg = `Remote Playback bloqueado (${diag}). Se o player ainda estava preparando, aguarde aparecer 'Player pronto' ou use 'Abrir player ao vivo' com o botão Cast nativo.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback bloqueado (${diag}). Aguarde aparecer 'Player pronto' e toque novamente no botão 2.`;
         } else if (name === "InvalidStateError") {
-          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (${diag}). Aguarde 2 segundos ou toque em 'Abrir player ao vivo'.`;
+          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (${diag}). Aguarde 2 segundos e toque novamente.`;
         } else {
-          LiveMirrorEngine.lastCastMsg = `Remote Playback (${diag}) para stream ao vivo. Toque em 'Abrir player ao vivo' ou envie pelo Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback (${diag}) para stream ao vivo. Tente novamente ou envie pelo Web Video Caster.`;
         }
         renderCastSheet();
       });
@@ -7034,7 +7087,7 @@ function castLiveMirrorToTv() {
   if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
     try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
   }
-  LiveMirrorEngine.lastCastMsg = "Remote Playback indisponível neste navegador. Toque em 'Abrir player ao vivo', envie pelo Web Video Caster ou copie o link ao vivo.";
+  LiveMirrorEngine.lastCastMsg = "Remote Playback indisponível neste navegador. Envie pelo Web Video Caster ou copie o link ao vivo.";
   renderCastSheet();
 }
 
@@ -7123,7 +7176,7 @@ function renderCastSheet() {
           <strong style="font-size:14px;">Modo 2 · Espelhar Site Ao Vivo (ppng.io)</strong>
           <span class="tag">${modeTag}</span>
         </div>
-        <p class="t-muted" style="font-size:12px;">Transmite em tempo real a tela do treino (vídeo, onda, timer, abas e som) direto do celular via ppng.io.</p>
+        <p class="t-muted" style="font-size:12px;">Espelha exatamente a tela do seu celular (abas, botões, vídeo, onda, timer e som) ao vivo via ppng.io.</p>
 
         <div class="grid-2" style="gap:8px;">
           <select id="live-mirror-preset" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
@@ -7154,10 +7207,6 @@ function renderCastSheet() {
           <button class="btn btn-primary btn-block" onclick="castLiveMirrorToTv()">
             ${ICONS.cast}
             <span>${!live.ready ? "Aguardando 1º bloco (3s)…" : (live.videoMetaReady ? "2. Enviar transmissão ao vivo para TV" : "2. Enviar transmissão ao vivo para TV (Carregando…)")}</span>
-          </button>
-          <button class="btn btn-block" onclick="openLiveVideoPreview()">
-            ${ICONS.play}
-            <span>Abrir player ao vivo (com botão Cast nativo)</span>
           </button>
           <a class="btn btn-block" href="${liveWvcUrl}" style="text-decoration:none;">
             ${ICONS.external}
