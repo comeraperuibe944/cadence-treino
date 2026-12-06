@@ -1562,7 +1562,7 @@
       </button>
       <button class="icon-btn" id="btn-sound-quick" onclick="toggleMute()" title="Som" aria-label="Alternar som"></button>
       <button class="icon-btn" id="btn-flip-quick" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus"></button>
-      <button class="icon-btn" id="btn-cast-quick" onclick="openCastSheet()" title="Transmitir na TV (1080p ou Ao Vivo)" aria-label="Transmitir treino na TV"></button>
+      <button class="icon-btn" id="btn-cast-quick" onclick="handleInstantLiveCastClick()" title="Transmitir na TV" aria-label="Transmitir na TV"></button>
     </div>
   </header>
 
@@ -4993,9 +4993,6 @@ function initTvCastManager() {
   if (!video || video.dataset.boundCast) return;
   video.dataset.boundCast = "1";
 
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
-  if (day) preloadCastVideoForDay(day);
-
   if (video.remote && typeof video.remote.addEventListener === "function") {
     video.remote.addEventListener("connecting", () => {
       APP.cast.connecting = true;
@@ -5873,6 +5870,7 @@ class PpngLiveMp4Publisher {
     this.recentSegs = [];
     this.probeServed = false;
     this.skipProbe = Boolean(opts.skipProbe);
+    this._initEnqueued = false;
     this._loopRunning = false;
     this.ctrl = null;
     this.writerCtrl = null;
@@ -5882,18 +5880,22 @@ class PpngLiveMp4Publisher {
     this.tvFetches = 0;
     this.errors = 0;
     this.lastError = "";
-    this.stateLabel = "Preparando 1º bloco…";
+    this.stateLabel = this.skipProbe ? "Transmitindo na TV…" : "Preparando 1º bloco…";
   }
 
   start() {
     this.active = true;
-    this.stateLabel = "Preparando 1º bloco…";
+    this.stateLabel = this.skipProbe ? "Transmitindo na TV…" : "Preparando 1º bloco…";
     this._emitStats();
+    if (this.skipProbe && !this._loopRunning) {
+      this._runLoop();
+    }
   }
 
   stop() {
     this.active = false;
     this._loopRunning = false;
+    this._initEnqueued = false;
     this.stateLabel = "Encerrado";
     if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
     if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
@@ -5906,6 +5908,20 @@ class PpngLiveMp4Publisher {
   setInit(bytes) {
     if (!this.active) return;
     this.initBytes = patchMp4InitDuration(bytes, 7200);
+    if (this.skipProbe && this.writerCtrl && !this._initEnqueued) {
+      try {
+        this.writerCtrl.enqueue(this.initBytes);
+        this.bytesSent += this.initBytes.byteLength;
+        this._initEnqueued = true;
+        while (this.pendingChunks.length) {
+          const c = this.pendingChunks.shift();
+          this.writerCtrl.enqueue(c);
+          this.bytesSent += c.byteLength;
+        }
+        this._emitStats();
+      } catch (e) {}
+      return;
+    }
     if (this.firstSegBytes && !this._loopRunning) {
       this.stateLabel = "Pronto para TV (MP4)";
       this._emitStats();
@@ -5921,16 +5937,18 @@ class PpngLiveMp4Publisher {
 
     if (!this.firstSegBytes) {
       this.firstSegBytes = seg.bytes;
-      if (this.initBytes) {
-        this.stateLabel = "Pronto para TV (MP4)";
-        this._emitStats();
-        if (!this._loopRunning) this._runLoop();
+      if (!this.skipProbe) {
+        if (this.initBytes) {
+          this.stateLabel = "Pronto para TV (MP4)";
+          this._emitStats();
+          if (!this._loopRunning) this._runLoop();
+        }
+        return;
       }
-      return;
     }
 
     if (this.probeServed || this.skipProbe) {
-      if (this.writerCtrl) {
+      if (this.writerCtrl && this._initEnqueued) {
         try {
           if (this.writerCtrl.desiredSize === null || this.writerCtrl.desiredSize > 0) {
             this.writerCtrl.enqueue(seg.bytes);
@@ -5958,7 +5976,7 @@ class PpngLiveMp4Publisher {
         errors: this.errors,
         lastError: this.lastError,
         stateLabel: this.stateLabel,
-        ready: Boolean(this.initBytes && this.firstSegBytes)
+        ready: Boolean(this.skipProbe || (this.initBytes && this.firstSegBytes))
       });
     }
   }
@@ -6012,31 +6030,34 @@ class PpngLiveMp4Publisher {
 
       // Phase 2: Continuous ReadableStream live MP4 for Google TV / Cast receiver
       while (this.active) {
-        if (!this.initBytes) break;
+        if (!this.initBytes && !this.skipProbe) break;
         const ctrl = new AbortController();
         this.ctrl = ctrl;
+        this._initEnqueued = false;
         try {
           const self = this;
           const stream = new ReadableStream({
             start(controller) {
+              self._initEnqueued = false;
               self.writerCtrl = controller;
               if (self.initBytes) {
                 controller.enqueue(self.initBytes);
                 self.bytesSent += self.initBytes.byteLength;
-              }
-              if (self.recentSegs.length) {
-                const latest = self.recentSegs[self.recentSegs.length - 1];
-                controller.enqueue(latest);
-                self.bytesSent += latest.byteLength;
-              }
-              while (self.pendingChunks.length) {
-                const c = self.pendingChunks.shift();
-                controller.enqueue(c);
-                self.bytesSent += c.byteLength;
+                self._initEnqueued = true;
+                if (self.recentSegs.length) {
+                  const latest = self.recentSegs[self.recentSegs.length - 1];
+                  controller.enqueue(latest);
+                  self.bytesSent += latest.byteLength;
+                }
+                while (self.pendingChunks.length) {
+                  const c = self.pendingChunks.shift();
+                  controller.enqueue(c);
+                  self.bytesSent += c.byteLength;
+                }
               }
             },
             pull(controller) {
-              if (self.pendingChunks.length > 0) {
+              if (self._initEnqueued && self.pendingChunks.length > 0) {
                 const c = self.pendingChunks.shift();
                 controller.enqueue(c);
                 self.bytesSent += c.byteLength;
@@ -6045,6 +6066,7 @@ class PpngLiveMp4Publisher {
             },
             cancel() {
               self.writerCtrl = null;
+              self._initEnqueued = false;
             }
           });
           const res = await this.fetchImpl(this.playlistUrl, {
@@ -6057,6 +6079,7 @@ class PpngLiveMp4Publisher {
           });
           const text = res && typeof res.text === "function" ? await res.text() : "";
           this.writerCtrl = null;
+          this._initEnqueued = false;
           if (!this.active) break;
           if (res && res.ok && !text.includes("[ERROR]")) {
             this.tvFetches++;
@@ -6239,141 +6262,55 @@ class PpngWebmPublisher {
   }
 }
 
-function buildDomSnapshotCss(rawCss, vh) {
-  const safeVh = Math.max(240, Math.round(Number(vh) || 844));
-  let css = String(rawCss || "");
-  css = css.replace(/:root\b/g, ":root, .live-snap-root");
-  css = css.replace(/\b100dvh\b/g, `${safeVh}px`);
-  css = css.replace(/\b100vh\b/g, `${safeVh}px`);
-  css = css.replace(/\]\]>/g, "] ]>");
-  return css;
+function drawRoundedPath(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  ctx.beginPath();
+  if (rad > 0 && typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, rad);
+  } else if (rad > 0) {
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  } else {
+    ctx.rect(x, y, w, h);
+  }
 }
 
-const DomMirrorCapture = {
+const DomCanvasPainter = {
   active: false,
-  baseCss: "",
-  snapshotImg: null,
-  snapVw: 0,
-  snapVh: 0,
-  inFlight: false,
+  uiCanvas: null,
+  uiCtx: null,
   dirty: false,
-  lastSnapTs: 0,
+  lastPaintTs: 0,
   lastTap: null,
   timerId: null,
   observer: null,
-  serializer: null,
   _handlers: null,
+  _range: null,
+  svgCache: new Map(),
 
-  _markDirty() {
-    this.dirty = true;
-  },
-
-  _syncFormState(origRoot, cloneRoot) {
-    const origInputs = origRoot.querySelectorAll("input, select, textarea");
-    const cloneInputs = cloneRoot.querySelectorAll("input, select, textarea");
-    const len = Math.min(origInputs.length, cloneInputs.length);
-    for (let i = 0; i < len; i++) {
-      const o = origInputs[i];
-      const c = cloneInputs[i];
-      const tag = o.tagName;
-      if (tag === "INPUT") {
-        const type = (o.type || "").toLowerCase();
-        if (type === "checkbox" || type === "radio") {
-          if (o.checked) c.setAttribute("checked", "checked");
-          else c.removeAttribute("checked");
-        } else {
-          c.setAttribute("value", o.value || "");
-        }
-      } else if (tag === "TEXTAREA") {
-        c.textContent = o.value || "";
-      } else if (tag === "SELECT") {
-        const idx = o.selectedIndex;
-        const opts = c.querySelectorAll("option");
-        for (let k = 0; k < opts.length; k++) {
-          if (k === idx) opts[k].setAttribute("selected", "selected");
-          else opts[k].removeAttribute("selected");
-        }
-      }
-    }
-  },
-
-  _sanitizeCloneMedia(cloneRoot) {
-    const imgs = cloneRoot.querySelectorAll("img");
-    for (let i = 0; i < imgs.length; i++) {
-      const im = imgs[i];
-      const s = im.getAttribute("src") || "";
-      if (/^https?:/i.test(s) && !s.startsWith(window.location.origin)) {
-        im.removeAttribute("src");
-        im.style.background = "#E2E5E9";
-      }
-    }
-    const vids = cloneRoot.querySelectorAll("video");
-    for (let i = 0; i < vids.length; i++) {
-      const v = vids[i];
-      v.removeAttribute("src");
-      v.removeAttribute("poster");
-      v.style.background = "#0E1114";
-    }
-    const srcs = cloneRoot.querySelectorAll("video source");
-    for (let i = 0; i < srcs.length; i++) {
-      srcs[i].remove();
-    }
-  },
-
-  _syncScrollOffsets(origRoot, cloneRoot, isSheet = false) {
-    if (!isSheet) {
-      const sy = Math.round(window.scrollY || window.pageYOffset || 0);
-      if (sy > 0) {
-        const hdr = cloneRoot.querySelector(".app-header");
-        if (hdr) {
-          hdr.style.position = "relative";
-          hdr.style.zIndex = "30";
-        }
-        const mc = cloneRoot.querySelector(".main-content");
-        if (mc) {
-          mc.style.position = "relative";
-          mc.style.zIndex = "1";
-          mc.style.transform = `translateY(-${sy}px)`;
-        }
-      }
-    } else {
-      const origPanel = origRoot.querySelector(".sheet-panel");
-      const clonePanel = cloneRoot.querySelector(".sheet-panel");
-      const cloneBody = cloneRoot.querySelector("#sheet-body");
-      if (origPanel && clonePanel && cloneBody) {
-        const st = Math.round(origPanel.scrollTop || 0);
-        if (st > 0) {
-          clonePanel.style.overflow = "hidden";
-          cloneBody.style.transform = `translateY(-${st}px)`;
-        }
-      }
-    }
-    const scrollSel = ".workout-stage, .tv-remote-panel";
-    const origScrolls = origRoot.querySelectorAll(scrollSel);
-    const cloneScrolls = cloneRoot.querySelectorAll(scrollSel);
-    const n = Math.min(origScrolls.length, cloneScrolls.length);
-    for (let i = 0; i < n; i++) {
-      const st = Math.round(origScrolls[i].scrollTop || 0);
-      if (st > 0) {
-        cloneScrolls[i].style.overflow = "hidden";
-        const kids = cloneScrolls[i].children;
-        for (let j = 0; j < kids.length; j++) {
-          kids[j].style.transform = `translateY(-${st}px)`;
-        }
-      }
-    }
-  },
-
-  start() {
-    if (this.active) return;
+  start(cw, ch) {
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    const styleEl = document.head && document.head.querySelector("style");
-    this.baseCss = styleEl ? styleEl.textContent : "";
-    this.serializer = typeof XMLSerializer === "function" ? new XMLSerializer() : null;
+    if (!this.uiCanvas) {
+      this.uiCanvas = document.createElement("canvas");
+      this.uiCtx = this.uiCanvas.getContext("2d", { alpha: false });
+    }
+    this.uiCanvas.width = cw;
+    this.uiCanvas.height = ch;
     this.active = true;
-    this.inFlight = false;
     this.dirty = true;
-    this.lastSnapTs = 0;
+    this.lastPaintTs = 0;
+
+    if (!this._range && typeof document.createRange === "function") {
+      this._range = document.createRange();
+    }
 
     const mark = () => { this.dirty = true; };
     const onPointerDown = (ev) => {
@@ -6386,7 +6323,7 @@ const DomMirrorCapture = {
 
     const shell = document.getElementById("app-shell");
     const sheet = document.getElementById("sheet-backdrop");
-    if (typeof MutationObserver === "function") {
+    if (typeof MutationObserver === "function" && !this.observer) {
       this.observer = new MutationObserver(mark);
       const obsOpts = { childList: true, subtree: true, attributes: true, characterData: true };
       if (shell) this.observer.observe(shell, obsOpts);
@@ -6399,19 +6336,19 @@ const DomMirrorCapture = {
     document.addEventListener("click", mark, true);
     document.addEventListener("pointerdown", onPointerDown, true);
 
-    this.captureNow();
+    this.refreshUiCanvas();
+    clearInterval(this.timerId);
     this.timerId = setInterval(() => {
-      if (!this.active || this.inFlight) return;
-      if (this.dirty || Date.now() - this.lastSnapTs > 1500) {
+      if (!this.active) return;
+      if (this.dirty || Date.now() - this.lastPaintTs > 1000) {
         this.dirty = false;
-        this.captureNow();
+        this.refreshUiCanvas();
       }
-    }, 320);
+    }, 220);
   },
 
   stop() {
     this.active = false;
-    this.inFlight = false;
     this.dirty = false;
     clearInterval(this.timerId);
     this.timerId = null;
@@ -6427,66 +6364,357 @@ const DomMirrorCapture = {
       document.removeEventListener("pointerdown", this._handlers.onPointerDown, true);
       this._handlers = null;
     }
-    this.snapshotImg = null;
     this.lastTap = null;
   },
 
-  captureNow() {
-    if (!this.active || this.inFlight || !this.serializer) return;
-    const shell = document.getElementById("app-shell");
-    if (!shell) return;
-    const vw = Math.max(240, Math.round(window.innerWidth || 390));
-    const vh = Math.max(240, Math.round(window.innerHeight || 844));
-    this.inFlight = true;
-
+  _isOriginCleanImg(im) {
+    if (!im || !im.complete || im.naturalWidth <= 0) return false;
+    const s = im.currentSrc || im.getAttribute("src") || "";
+    if (!s) return false;
+    if (!/^https?:/i.test(s)) return true;
     try {
-      const wrapper = document.createElement("div");
-      wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-      wrapper.className = "live-snap-root";
-      wrapper.style.cssText = `width:${vw}px;height:${vh}px;overflow:hidden;position:relative;background:var(--backdrop,#EFEFEB);color:var(--ink-1,#141619);font-family:var(--font-sans);`;
+      if (typeof window !== "undefined" && s.startsWith(window.location.origin)) return true;
+    } catch (e) {}
+    return Boolean(im.crossOrigin === "anonymous");
+  },
 
-      const appClone = shell.cloneNode(true);
-      this._syncFormState(shell, appClone);
-      this._sanitizeCloneMedia(appClone);
-      this._syncScrollOffsets(shell, appClone, false);
-      wrapper.appendChild(appClone);
+  _getSvgIconImg(svgEl, colorStr) {
+    if (!svgEl || !svgEl.outerHTML) return null;
+    const raw = svgEl.outerHTML;
+    // CRITICAL: Chromium SVGImage::HasSingleSecurityOrigin returns false for any
+    // SVG with <foreignObject>, <image>, or <feImage>, which taints canvas and kills captureStream()!
+    if (/foreignobject|<image\b|<feimage\b|xlink:href=["']https?:/i.test(raw)) return null;
+    const col = colorStr || "#141619";
+    const key = raw.length <= 2400 ? `${col}|${raw}` : `${col}|${raw.length}|${raw.slice(0, 120)}`;
+    const hit = this.svgCache.get(key);
+    if (hit) return hit;
 
-      const sheet = document.getElementById("sheet-backdrop");
-      if (sheet && sheet.classList.contains("open")) {
-        const sheetClone = sheet.cloneNode(true);
-        this._syncFormState(sheet, sheetClone);
-        this._sanitizeCloneMedia(sheetClone);
-        this._syncScrollOffsets(sheet, sheetClone, true);
-        wrapper.appendChild(sheetClone);
-      }
-
-      const xhtml = this.serializer.serializeToString(wrapper);
-      const css = buildDomSnapshotCss(this.baseCss, vh);
-      const svgXml =
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="0 0 ${vw} ${vh}">` +
-        `<style><![CDATA[${css}]]></style>` +
-        `<foreignObject x="0" y="0" width="${vw}" height="${vh}">${xhtml}</foreignObject>` +
-        `</svg>`;
-
-      // Strictly Data URL (never blob: URL) so Chrome keeps the canvas origin-clean.
-      const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgXml);
-      const img = new Image();
-      img.onload = () => {
-        if (this.active) {
-          this.snapshotImg = img;
-          this.snapVw = vw;
-          this.snapVh = vh;
-          this.lastSnapTs = Date.now();
-        }
-        this.inFlight = false;
-      };
-      img.onerror = () => {
-        this.inFlight = false;
-      };
-      img.src = dataUrl;
-    } catch (e) {
-      this.inFlight = false;
+    let xml = raw;
+    if (!/\bxmlns=/.test(xml.slice(0, 120))) {
+      xml = xml.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     }
+    xml = xml.replace(/currentColor/gi, col);
+    if (this.svgCache.size >= 120) {
+      const oldestKey = this.svgCache.keys().next().value;
+      this.svgCache.delete(oldestKey);
+    }
+    const entry = { img: new Image(), ready: false };
+    entry.img.onload = () => {
+      entry.ready = true;
+      this.dirty = true;
+    };
+    entry.img.onerror = () => {
+      entry.ready = false;
+    };
+    this.svgCache.set(key, entry);
+    try {
+      entry.img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    } catch (e) {}
+    return entry;
+  },
+
+  _paintTextNode(node, parentCs, parentRect, ctx, vw, vh, scale, ox, oy) {
+    const raw = node.nodeValue;
+    if (!raw || !raw.trim()) return;
+    const normalized = raw.replace(/\s+/g, " ").trim();
+    if (!normalized) return;
+
+    let rects = null;
+    if (this._range) {
+      try {
+        this._range.selectNodeContents(node);
+        rects = this._range.getClientRects();
+      } catch (e) { rects = null; }
+    }
+    if (!rects || rects.length === 0) return;
+    const first = rects[0];
+    if (first.bottom < 0 || first.top > vh || first.right < 0 || first.left > vw) return;
+
+    const fontPx = Math.max(8, (parseFloat(parentCs.fontSize) || 14) * scale);
+    const fontWeight = parentCs.fontWeight || "400";
+    const fontFamily = parentCs.fontFamily || "-apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.font = `${fontWeight} ${fontPx.toFixed(1)}px ${fontFamily}`;
+    ctx.fillStyle = parentCs.color || "#141619";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    if (rects.length === 1) {
+      const tx = ox + first.left * scale;
+      const ty = oy + (first.top + first.height * 0.77) * scale;
+      ctx.fillText(normalized, tx, ty);
+      return;
+    }
+
+    const padL = parseFloat(parentCs.paddingLeft) || 0;
+    const padR = parseFloat(parentCs.paddingRight) || 0;
+    const maxW = Math.max(24, (parentRect.width - padL - padR) * scale);
+    const lineH = (rects.length > 1 && rects[1].top > first.top)
+      ? (rects[1].top - first.top) * scale
+      : first.height * 1.18 * scale;
+    const startX = ox + first.left * scale;
+    let y = oy + (first.top + first.height * 0.77) * scale;
+    const words = normalized.split(" ");
+    let line = "";
+    for (let i = 0; i < words.length; i++) {
+      const cand = line ? `${line} ${words[i]}` : words[i];
+      if (ctx.measureText(cand).width <= maxW) {
+        line = cand;
+      } else {
+        if (line) {
+          ctx.fillText(line, startX, y);
+          y += lineH;
+        }
+        line = words[i];
+      }
+    }
+    if (line) ctx.fillText(line, startX, y);
+  },
+
+  _paintControl(el, cs, dx, dy, dw, dh, scale, ctx) {
+    const tag = el.tagName;
+    if (tag === "INPUT") {
+      const type = (el.type || "text").toLowerCase();
+      if (type === "checkbox" || type === "radio") {
+        const s = Math.min(dw, dh);
+        const cx = dx + (dw - s) / 2;
+        const cy = dy + (dh - s) / 2;
+        const r = type === "radio" ? s / 2 : 4 * scale;
+        drawRoundedPath(ctx, cx, cy, s, s, r);
+        ctx.fillStyle = el.checked ? "#157F5C" : "#FFFFFF";
+        ctx.fill();
+        ctx.strokeStyle = el.checked ? "#157F5C" : "#8B909C";
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
+        ctx.stroke();
+        if (el.checked) {
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = Math.max(1.5, 2 * scale);
+          ctx.beginPath();
+          if (type === "radio") {
+            ctx.arc(cx + s / 2, cy + s / 2, s * 0.22, 0, Math.PI * 2);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fill();
+          } else {
+            ctx.moveTo(cx + s * 0.24, cy + s * 0.52);
+            ctx.lineTo(cx + s * 0.44, cy + s * 0.72);
+            ctx.lineTo(cx + s * 0.78, cy + s * 0.30);
+            ctx.stroke();
+          }
+        }
+        return;
+      }
+      if (type === "range") {
+        const min = Number(el.min) || 0;
+        const max = Number(el.max) || 100;
+        const val = Number(el.value);
+        const pct = max > min && Number.isFinite(val) ? Math.max(0, Math.min(1, (val - min) / (max - min))) : 0;
+        const trackH = Math.max(3, 5 * scale);
+        const trackY = dy + (dh - trackH) / 2;
+        drawRoundedPath(ctx, dx, trackY, dw, trackH, trackH / 2);
+        ctx.fillStyle = "#E6E6E1";
+        ctx.fill();
+        if (pct > 0) {
+          drawRoundedPath(ctx, dx, trackY, Math.max(trackH, dw * pct), trackH, trackH / 2);
+          ctx.fillStyle = "#157F5C";
+          ctx.fill();
+        }
+        ctx.fillStyle = "#157F5C";
+        ctx.beginPath();
+        ctx.arc(dx + dw * pct, dy + dh / 2, Math.max(4, 7 * scale), 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+    }
+    let label = "";
+    if (tag === "SELECT") {
+      const opt = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
+      label = opt ? opt.text : "";
+    } else if (tag === "INPUT" || tag === "TEXTAREA") {
+      label = el.value || el.placeholder || "";
+    }
+    if (label) {
+      const fontPx = Math.max(9, (parseFloat(cs.fontSize) || 13) * scale);
+      ctx.save();
+      drawRoundedPath(ctx, dx + 2 * scale, dy + 2 * scale, Math.max(1, dw - 4 * scale), Math.max(1, dh - 4 * scale), 4);
+      ctx.clip();
+      ctx.font = `${cs.fontWeight || "600"} ${fontPx.toFixed(1)}px ${cs.fontFamily || "sans-serif"}`;
+      ctx.fillStyle = el.value || tag === "SELECT" ? (cs.color || "#141619") : "#8B909C";
+      ctx.textAlign = "left";
+      ctx.fillText(label, dx + 10 * scale, dy + dh * 0.65);
+      ctx.restore();
+    }
+  },
+
+  _paintElement(el, ctx, vw, vh, scale, ox, oy, skipIds = null) {
+    if (!el || el.nodeType !== 1) return;
+    if (skipIds && skipIds.has(el.id)) return;
+    const tag = el.tagName;
+    if (tag === "SCRIPT" || tag === "STYLE") return;
+
+    const cs = window.getComputedStyle(el);
+    if (!cs || cs.display === "none" || cs.visibility === "hidden") return;
+    const opacity = parseFloat(cs.opacity);
+    if (Number.isFinite(opacity) && opacity <= 0.01) return;
+
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0.5 || r.height <= 0.5) return;
+    if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return;
+
+    const dx = ox + r.left * scale;
+    const dy = oy + r.top * scale;
+    const dw = r.width * scale;
+    const dh = r.height * scale;
+    const rad = (parseFloat(cs.borderTopLeftRadius) || 0) * scale;
+
+    ctx.save();
+    if (Number.isFinite(opacity) && opacity < 0.99) {
+      ctx.globalAlpha *= opacity;
+    }
+
+    const bg = cs.backgroundColor;
+    if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+      drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+      ctx.fillStyle = bg;
+      ctx.fill();
+    }
+
+    const bT = parseFloat(cs.borderTopWidth) || 0;
+    const bR = parseFloat(cs.borderRightWidth) || 0;
+    const bB = parseFloat(cs.borderBottomWidth) || 0;
+    const bL = parseFloat(cs.borderLeftWidth) || 0;
+    if (bT > 0 && bT === bR && bR === bB && bB === bL) {
+      drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+      ctx.strokeStyle = cs.borderTopColor || "#E6E6E1";
+      ctx.lineWidth = Math.max(1, bT * scale);
+      ctx.stroke();
+    } else {
+      if (bL >= 2) {
+        ctx.fillStyle = cs.borderLeftColor || "#157F5C";
+        ctx.fillRect(dx, dy, Math.max(2, bL * scale), dh);
+      }
+      if (bB > 0) {
+        ctx.fillStyle = cs.borderBottomColor || "#ECECE8";
+        ctx.fillRect(dx, dy + dh - Math.max(1, bB * scale), dw, Math.max(1, bB * scale));
+      }
+      if (bT > 0) {
+        ctx.fillStyle = cs.borderTopColor || "#ECECE8";
+        ctx.fillRect(dx, dy, dw, Math.max(1, bT * scale));
+      }
+    }
+
+    if (tag === "IMG") {
+      if (this._isOriginCleanImg(el)) {
+        try {
+          ctx.save();
+          drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+          ctx.clip();
+          ctx.drawImage(el, dx, dy, dw, dh);
+          ctx.restore();
+        } catch (e) {}
+      } else {
+        drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+        ctx.fillStyle = "#E2E5E9";
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (tag === "VIDEO") {
+      drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+      ctx.fillStyle = "#0E1114";
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (tag === "CANVAS") {
+      if (el.width > 0 && el.height > 0) {
+        try { ctx.drawImage(el, dx, dy, dw, dh); } catch (e) {}
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (tag === "svg" || tag === "SVG") {
+      const entry = this._getSvgIconImg(el, cs.color);
+      if (entry && entry.ready && entry.img.naturalWidth > 0) {
+        try { ctx.drawImage(entry.img, dx, dy, dw, dh); } catch (e) {}
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
+      this._paintControl(el, cs, dx, dy, dw, dh, scale, ctx);
+      ctx.restore();
+      return;
+    }
+
+    const clips = (cs.overflowY === "hidden" || cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowX === "hidden") && el.id !== "app-shell";
+    if (clips) {
+      drawRoundedPath(ctx, dx, dy, dw, dh, rad);
+      ctx.clip();
+    }
+
+    const children = el.childNodes;
+    for (let i = 0; i < children.length; i++) {
+      const ch = children[i];
+      if (ch.nodeType === 3) {
+        this._paintTextNode(ch, cs, r, ctx, vw, vh, scale, ox, oy);
+      } else if (ch.nodeType === 1) {
+        this._paintElement(ch, ctx, vw, vh, scale, ox, oy, skipIds);
+      }
+    }
+    ctx.restore();
+  },
+
+  refreshUiCanvas() {
+    if (!this.active || !this.uiCanvas || !this.uiCtx) return;
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const ctx = this.uiCtx;
+    const cw = this.uiCanvas.width;
+    const ch = this.uiCanvas.height;
+    const vw = Math.max(240, window.innerWidth || 390);
+    const vh = Math.max(240, window.innerHeight || 844);
+    const scale = Math.min(cw / vw, ch / vh);
+    const ox = (cw - vw * scale) / 2;
+    const oy = (ch - vh * scale) / 2;
+
+    ctx.fillStyle = "#EFEFEB";
+    ctx.fillRect(0, 0, cw, ch);
+
+    const shell = document.getElementById("app-shell");
+    if (shell) {
+      const shellCs = window.getComputedStyle(shell);
+      const sr = shell.getBoundingClientRect();
+      ctx.fillStyle = (shellCs && shellCs.backgroundColor) || "#F6F6F4";
+      ctx.fillRect(ox + sr.left * scale, 0, sr.width * scale, ch);
+
+      // Walk #app-shell in z-order: scrolling main content first, then sticky/fixed chrome
+      const mainContent = shell.querySelector(".main-content");
+      if (mainContent) this._paintElement(mainContent, ctx, vw, vh, scale, ox, oy);
+
+      const header = shell.querySelector(".app-header");
+      if (header) this._paintElement(header, ctx, vw, vh, scale, ox, oy);
+
+      const bottomNav = shell.querySelector(".bottom-nav");
+      if (bottomNav) this._paintElement(bottomNav, ctx, vw, vh, scale, ox, oy);
+
+      const restBar = document.getElementById("rest-bar");
+      if (restBar && restBar.classList.contains("open")) {
+        this._paintElement(restBar, ctx, vw, vh, scale, ox, oy);
+      }
+      const livePill = document.getElementById("live-mirror-pill");
+      if (livePill && livePill.classList.contains("open")) {
+        this._paintElement(livePill, ctx, vw, vh, scale, ox, oy);
+      }
+    }
+
+    const sheet = document.getElementById("sheet-backdrop");
+    if (sheet && sheet.classList.contains("open")) {
+      this._paintElement(sheet, ctx, vw, vh, scale, ox, oy);
+    }
+    this.lastPaintTs = Date.now();
   }
 };
 
@@ -6499,7 +6727,7 @@ function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
     fit = window.getComputedStyle(vid).objectFit || "contain";
   } catch (e) {}
   if (fit === "fill") {
-    ctx.drawImage(vid, dx, dy, dw, dh);
+    try { ctx.drawImage(vid, dx, dy, dw, dh); } catch (e) {}
     return;
   }
   const scale = fit === "cover" ? Math.max(dw / vw, dh / vh) : Math.min(dw / vw, dh / vh);
@@ -6511,7 +6739,7 @@ function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
   ctx.beginPath();
   ctx.rect(dx, dy, dw, dh);
   ctx.clip();
-  ctx.drawImage(vid, rx, ry, rw, rh);
+  try { ctx.drawImage(vid, rx, ry, rw, rh); } catch (e) {}
   ctx.restore();
 }
 
@@ -6521,15 +6749,8 @@ function renderLiveMirrorFrame(canvas, ctx) {
   ctx.fillStyle = "#EFEFEB";
   ctx.fillRect(0, 0, cw, ch);
 
-  if (DomMirrorCapture.snapshotImg && DomMirrorCapture.snapVw > 0 && DomMirrorCapture.snapVh > 0) {
-    const sw = DomMirrorCapture.snapVw;
-    const sh = DomMirrorCapture.snapVh;
-    const scale = Math.min(cw / sw, ch / sh);
-    const dw = sw * scale;
-    const dh = sh * scale;
-    const dx = (cw - dw) / 2;
-    const dy = (ch - dh) / 2;
-    ctx.drawImage(DomMirrorCapture.snapshotImg, dx, dy, dw, dh);
+  if (DomCanvasPainter.uiCanvas && DomCanvasPainter.uiCanvas.width > 0) {
+    ctx.drawImage(DomCanvasPainter.uiCanvas, 0, 0, cw, ch);
   } else {
     ctx.fillStyle = "#157F5C";
     ctx.font = "700 22px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -6537,8 +6758,8 @@ function renderLiveMirrorFrame(canvas, ctx) {
     ctx.fillText("Espelhando tela do celular…", cw / 2, ch / 2);
   }
 
-  const vw = Math.max(1, (typeof window !== "undefined" && window.innerWidth) || DomMirrorCapture.snapVw || cw);
-  const vh = Math.max(1, (typeof window !== "undefined" && window.innerHeight) || DomMirrorCapture.snapVh || ch);
+  const vw = Math.max(1, (typeof window !== "undefined" && window.innerWidth) || cw);
+  const vh = Math.max(1, (typeof window !== "undefined" && window.innerHeight) || ch);
   const scale = Math.min(cw / vw, ch / vh);
   const ox = (cw - vw * scale) / 2;
   const oy = (ch - vh * scale) / 2;
@@ -6552,6 +6773,8 @@ function renderLiveMirrorFrame(canvas, ctx) {
         const v = videos[i];
         if (!v || v.id === "tv-cast-video" || v.id === "tv-live-video") continue;
         if (v.readyState < 2 || v.videoWidth <= 0) continue;
+        const vSrc = v.currentSrc || v.getAttribute("src") || "";
+        if (/^https?:/i.test(vSrc) && typeof window !== "undefined" && !vSrc.startsWith(window.location.origin) && v.crossOrigin !== "anonymous") continue;
         const r = v.getBoundingClientRect();
         if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
         drawObjectFitVideo(ctx, v, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
@@ -6563,13 +6786,15 @@ function renderLiveMirrorFrame(canvas, ctx) {
         if (!c || c === canvas || c.width <= 0 || c.height <= 0) continue;
         const r = c.getBoundingClientRect();
         if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
-        ctx.drawImage(c, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
+        try {
+          ctx.drawImage(c, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
+        } catch (e) {}
       }
     }
   }
 
   // Subtle touch ripple on phone taps (350ms fade)
-  const tap = DomMirrorCapture.lastTap;
+  const tap = DomCanvasPainter.lastTap;
   if (tap) {
     const age = Date.now() - tap.ts;
     if (age >= 0 && age < 350) {
@@ -6585,9 +6810,18 @@ function renderLiveMirrorFrame(canvas, ctx) {
       ctx.stroke();
       ctx.restore();
     } else if (age >= 350) {
-      DomMirrorCapture.lastTap = null;
+      DomCanvasPainter.lastTap = null;
     }
   }
+}
+
+const LIVE_BOOTSTRAP_MP4_B64 = "AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAABNdtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAG3dAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAB63RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAG3dAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAABkAAAA2AAAAAAAYdtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAACgABGUAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAEybWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAA8nN0YmwAAACmc3RzZAAAAAAAAAABAAAAlmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAABkANgAEgAAABIAAAAAAAAAAEVTGF2YzYyLjExLjEwMCBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAAwYXZjQwFCwBb/4QAYZ0LAFtoGQbbARAAAAwAEAAADAFA8WLqAAQAFaM4CXIAAAAAQcGFzcAAAAAEAAAABAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAG/dHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAgAAAAAAbd0AAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAABW21kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAArEQS7PiAVcQAAAAAAC1oZGxyAAAAAAAAAABzb3VuAAAAAAAAAAAAAAAAU291bmRIYW5kbGVyAAAAAQZtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAMpzdGJsAAAAfnN0c2QAAAAAAAAAAQAAAG5tcDRhAAAAAAAAAAEAAAAAAAAAAAABABAAAAAArEQAAAAAADZlc2RzAAAAAAOAgIAlAAIABICAgBdAFQAAAAAAfQAAAH0ABYCAgAUSCFblAAaAgIABAgAAABRidHJ0AAAAAAAAfQAAAH0AAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAABYbXZleAAAABBtZWhkAAAAAABt3QAAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAACB0cmV4AAAAAAAAAAIAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2Mi4zLjEwMAAAARRtb29mAAAAEG1maGQAAAAAAAAAAQAAAGB0cmFmAAAAHHRmaGQAAgA4AAAAAQAABO4AAAZTAQEAAAAAABR0ZmR0AQAAAAAAAAAAAAAAAAAAKHRydW4AAAMFAAAAAgAAARwCAAAAAAAE7gAABlMAAAQAAAAGBAAAAJx0cmFmAAAAHHRmaGQAAgA4AAAAAgAABAAAAAAVAgAAAAAAABR0ZmR0AQAAAAAAAAAAAAAAAAAAZHRydW4AAAMBAAAACgAADXMAAAQAAAAAFQAABAAAAAAEAAAEAAAAAAQAAAQAAAAABAAABAAAAAAEAAAEAAAAAAQAAAQAAAAABAAABAAAAAAEAAAEAAAAAAQAAAJ0AAAABAAADJhtZGF0AAACRwYF//9D3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0xIGRlYmxvY2s9MDowOjAgYW5hbHlzZT0wOjAgbWU9ZGlhIHN1Ym1lPTAgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MCBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTAgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9MCB0aHJlYWRzPTE4IGxvb2thaGVhZF90aHJlYWRzPTMgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEwIHNjZW5lY3V0PTAgaW50cmFfcmVmcmVzaD0wIHJjPWNyZiBtYnRyZWU9MCBjcmY9MzUuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0wAIAAAAQEZYiEOhGKAAIKHpOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666668AAAYAQZogNr1r619a+tfWvrX1r619a+tfWvrX1r619a+tfWvrX1r619a+tfWvrX1rP5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P43gIATGF2YzYyLjExLjEwMAACMEAOARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAAbm1mcmEAAAArdGZyYQEAAAAAAAABAAAAAAAAAAEAAAAAAAAAAAAAAAAAAATjAQEBAAAAK3RmcmEBAAAAAAAAAgAAAAAAAAABAAAAAAAAAAAAAAAAAAAE4wEBAQAAABBtZnJvAAAAAAAAAG4=";
+
+function decodeBase64ToUint8(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 const LIVE_MIRROR_PRESETS = {
@@ -6599,6 +6833,13 @@ const LIVE_MIRROR_PRESETS = {
 const LiveMirrorEngine = {
   active: false,
   tvConnected: false,
+  prearming: false,
+  prearmed: false,
+  prearmPostDone: false,
+  prearmSessionId: "",
+  prearmUrl: "",
+  _prearmCtrl: null,
+  _rearmTimer: null,
   presetKey: "balanced",
   protocol: "mp4",
   muteLocal: true,
@@ -6638,7 +6879,7 @@ const LiveMirrorEngine = {
     ];
     for (const m of mp4Candidates) {
       if (MediaRecorder.isTypeSupported(m)) {
-        return { mode: this.protocol === "hls" ? "hls" : "mp4", mimeType: m };
+        return { mode: "mp4", mimeType: m };
       }
     }
     const webmCandidates = [
@@ -6653,7 +6894,7 @@ const LiveMirrorEngine = {
   },
 
   getStreamUrl() {
-    return this.publisher ? this.publisher.playlistUrl : "";
+    return this.publisher ? this.publisher.playlistUrl : (this.prearmUrl || "");
   },
 
   updateUi() {
@@ -6677,8 +6918,78 @@ const LiveMirrorEngine = {
     applyCastUi();
   },
 
-  start() {
+  async prearm() {
+    if (this.active || this.prearming || this.prearmed) return;
+    if (this._rearmTimer) {
+      clearTimeout(this._rearmTimer);
+      this._rearmTimer = null;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const fmt = this.pickFormat();
+    if (fmt.mode !== "mp4" || typeof fetch !== "function") return;
+    const lv = getTvLiveVideoEl();
+    if (!lv) return;
+
+    const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    const sid = `cadence-m-${rand}`;
+    const url = `https://ppng.io/${sid}.mp4`;
+
+    if (this._prearmCtrl) {
+      try { this._prearmCtrl.abort(); } catch (e) {}
+    }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    this._prearmCtrl = ctrl;
+    this.prearming = true;
+    this.prearmed = false;
+    this.prearmPostDone = false;
+    this.prearmSessionId = sid;
+    this.prearmUrl = url;
+    this.videoMetaReady = false;
+    this.videoError = "";
+    this.tvAvailable = null;
+
+    bindLiveVideoRemoteEvents();
+    lv.preload = "metadata";
+    lv.src = url;
+
+    try {
+      const bootBytes = decodeBase64ToUint8(LIVE_BOOTSTRAP_MP4_B64);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "video/mp4" },
+        body: bootBytes,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      await res.text().catch(() => {});
+      if ((ctrl && ctrl.signal.aborted) || this.active || this.prearmSessionId !== sid) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      this.prearmPostDone = true;
+      this.prearming = false;
+      if (lv.readyState >= 1) {
+        this.videoMetaReady = true;
+        this.prearmed = true;
+        nudgeLiveRemoteAvailability(lv);
+      }
+      this.updateUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+    } catch (e) {
+      if ((ctrl && ctrl.signal.aborted) || this.active || this.prearmSessionId !== sid) return;
+      this.prearming = false;
+      this.prearmed = false;
+      this.prearmPostDone = false;
+      this.prearmSessionId = "";
+      this.prearmUrl = "";
+      this._prearmCtrl = null;
+      this.updateUi();
+    }
+  },
+
+  start(opts = {}) {
     if (this.active) return;
+    if (this._rearmTimer) {
+      clearTimeout(this._rearmTimer);
+      this._rearmTimer = null;
+    }
     if (APP.cast && APP.cast.connected) stopBrowserCast();
 
     const fmt = this.pickFormat();
@@ -6687,6 +6998,22 @@ const LiveMirrorEngine = {
       if (APP.activeSheet === "cast") renderCastSheet();
       return;
     }
+
+    const reqSid = (opts && opts.sessionId) || "";
+    const reusePrearmed = Boolean(
+      opts && opts.skipProbe && reqSid &&
+      this.prearmed && this.prearmSessionId === reqSid && this.prearmPostDone
+    );
+    if (!reusePrearmed && this._prearmCtrl) {
+      try { this._prearmCtrl.abort(); } catch (e) {}
+      this._prearmCtrl = null;
+    }
+    this.prearming = false;
+    this.prearmed = false;
+    this.prearmPostDone = false;
+    this.prearmSessionId = "";
+    this.prearmUrl = "";
+    this.protocol = "mp4";
 
     const preset = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
     if (!this.canvas) {
@@ -6697,12 +7024,12 @@ const LiveMirrorEngine = {
     const vh = Math.max(240, (typeof window !== "undefined" && window.innerHeight) || 844);
     const maxDim = preset.maxDim || 854;
     const scale = maxDim / Math.max(vw, vh);
-    const cw = Math.max(240, (Math.round(vw * scale) + 1) & ~1);
-    const ch = Math.max(240, (Math.round(vh * scale) + 1) & ~1);
+    const cw = Math.max(256, Math.round((vw * scale) / 16) * 16);
+    const ch = Math.max(256, Math.round((vh * scale) / 16) * 16);
     this.canvas.width = cw;
     this.canvas.height = ch;
 
-    DomMirrorCapture.start();
+    DomCanvasPainter.start(cw, ch);
     renderLiveMirrorFrame(this.canvas, this.ctx);
 
     const vStream = this.canvas.captureStream(preset.fps);
@@ -6717,11 +7044,13 @@ const LiveMirrorEngine = {
     this.tvConnected = false;
     this.mode = fmt.mode;
     this.mimeType = fmt.mimeType;
-    this.ready = false;
-    this.videoMetaReady = false;
-    this.videoError = "";
-    this.tvAvailable = null;
-    this._watchAvailId = null;
+    this.ready = reusePrearmed;
+    if (!reusePrearmed) {
+      this.videoMetaReady = false;
+      this.videoError = "";
+      this.tvAvailable = null;
+      this._watchAvailId = null;
+    }
     this.bytesSent = 0;
     this.segmentsReady = 0;
     this.tvFetches = 0;
@@ -6729,7 +7058,7 @@ const LiveMirrorEngine = {
     this.lastError = "";
     this.lastCastMsg = "";
     this.lastChunkTs = Date.now();
-    this.stateLabel = "Gerando 1º bloco (3s)…";
+    this.stateLabel = reusePrearmed ? "Transmitindo na TV…" : "Preparando 1º bloco…";
 
     const onStats = (s) => {
       const becameReady = !this.ready && s.ready;
@@ -6740,7 +7069,7 @@ const LiveMirrorEngine = {
       this.lastError = s.lastError || "";
       this.stateLabel = s.stateLabel;
       this.ready = s.ready;
-      if (becameReady) {
+      if (becameReady && !reusePrearmed) {
         armLiveVideoElement(this.getStreamUrl());
       }
       this.updateUi();
@@ -6748,9 +7077,13 @@ const LiveMirrorEngine = {
     };
 
     if (this.mode === "mp4") {
-      this.publisher = new PpngLiveMp4Publisher({ onStats });
+      this.publisher = new PpngLiveMp4Publisher({
+        sessionId: reusePrearmed ? reqSid : undefined,
+        skipProbe: reusePrearmed,
+        onStats
+      });
       this.muxer = new Mp4HlsMuxer({
-        targetSegSec: 2.5,
+        targetSegSec: 0.45,
         onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
         onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
       });
@@ -6816,7 +7149,7 @@ const LiveMirrorEngine = {
         this.errors++;
         this._restartRecorder(bps);
       };
-      rec.start(500);
+      rec.start(250);
       this.recorder = rec;
     } catch (e) {
       this.errors++;
@@ -6834,7 +7167,20 @@ const LiveMirrorEngine = {
     if (this.active && this.stream) this._startRecorder(bps);
   },
 
-  stop() {
+  stop(opts = {}) {
+    if (this._prearmCtrl) {
+      try { this._prearmCtrl.abort(); } catch (e) {}
+      this._prearmCtrl = null;
+    }
+    if (this._rearmTimer) {
+      clearTimeout(this._rearmTimer);
+      this._rearmTimer = null;
+    }
+    this.prearming = false;
+    this.prearmed = false;
+    this.prearmPostDone = false;
+    this.prearmSessionId = "";
+    this.prearmUrl = "";
     this.active = false;
     this.tvConnected = false;
     this.ready = false;
@@ -6847,7 +7193,7 @@ const LiveMirrorEngine = {
     clearInterval(this.watchdogId);
     this.drawTimerId = null;
     this.watchdogId = null;
-    DomMirrorCapture.stop();
+    DomCanvasPainter.stop();
 
     if (this.recorder) {
       try { if (this.recorder.state !== "inactive") this.recorder.stop(); } catch (e) {}
@@ -6885,6 +7231,12 @@ const LiveMirrorEngine = {
     if (!APP.cast.connected && !APP.cast.tvMode) releaseCastWakeLock();
     this.updateUi();
     if (APP.activeSheet === "cast") renderCastSheet();
+    if (!(opts && opts.skipRearm)) {
+      this._rearmTimer = setTimeout(() => {
+        this._rearmTimer = null;
+        this.prearm();
+      }, 350);
+    }
   }
 };
 
@@ -6893,7 +7245,7 @@ function getTvLiveVideoEl() {
 }
 
 function nudgeLiveRemoteAvailability(lv) {
-  if (!lv || !LiveMirrorEngine.active) return;
+  if (!lv || (!LiveMirrorEngine.active && !LiveMirrorEngine.prearming && !LiveMirrorEngine.prearmed)) return;
   if (lv.remote && typeof lv.remote.cancelWatchAvailability === "function" && LiveMirrorEngine._watchAvailId != null) {
     try { lv.remote.cancelWatchAvailability(LiveMirrorEngine._watchAvailId).catch(() => {}); } catch (e) {}
     LiveMirrorEngine._watchAvailId = null;
@@ -6918,7 +7270,9 @@ function nudgeLiveRemoteAvailability(lv) {
       LiveMirrorEngine.updateUi();
       if (APP.activeSheet === "cast") renderCastSheet();
     }).then((id) => {
-      if (LiveMirrorEngine.active) LiveMirrorEngine._watchAvailId = id;
+      if (LiveMirrorEngine.active || LiveMirrorEngine.prearming || LiveMirrorEngine.prearmed) {
+        LiveMirrorEngine._watchAvailId = id;
+      }
     }).catch(() => {});
   }
 }
@@ -6932,10 +7286,14 @@ function bindLiveVideoRemoteEvents() {
     const wasReady = LiveMirrorEngine.videoMetaReady;
     LiveMirrorEngine.videoMetaReady = true;
     LiveMirrorEngine.videoError = "";
-    if (!wasReady && LiveMirrorEngine.active) {
+    if (LiveMirrorEngine.prearmPostDone && !LiveMirrorEngine.prearmed && !LiveMirrorEngine.active) {
+      LiveMirrorEngine.prearmed = true;
+      LiveMirrorEngine.prearming = false;
+    }
+    if (!wasReady && (LiveMirrorEngine.active || LiveMirrorEngine.prearming || LiveMirrorEngine.prearmed)) {
       nudgeLiveRemoteAvailability(lv);
       setTimeout(() => {
-        if (LiveMirrorEngine.active && lv.readyState >= 1 && LiveMirrorEngine.tvAvailable !== true) {
+        if ((LiveMirrorEngine.active || LiveMirrorEngine.prearming || LiveMirrorEngine.prearmed) && lv.readyState >= 1 && LiveMirrorEngine.tvAvailable !== true) {
           try {
             const m = lv.muted;
             lv.muted = !m;
@@ -6960,8 +7318,9 @@ function bindLiveVideoRemoteEvents() {
     lv.remote.addEventListener("connect", () => {
       LiveMirrorEngine.tvConnected = true;
       LiveMirrorEngine.lastCastMsg = "";
+      lv.play().catch(() => {});
+      if (APP.activeSheet === "cast") closeSheet();
       LiveMirrorEngine.updateUi();
-      if (APP.activeSheet === "cast") renderCastSheet();
     });
     lv.remote.addEventListener("disconnect", () => {
       LiveMirrorEngine.tvConnected = false;
@@ -6971,8 +7330,13 @@ function bindLiveVideoRemoteEvents() {
   }
   lv.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
     LiveMirrorEngine.tvConnected = Boolean(lv.webkitCurrentPlaybackTargetIsWireless);
+    if (LiveMirrorEngine.tvConnected) {
+      lv.play().catch(() => {});
+      if (APP.activeSheet === "cast") closeSheet();
+    } else if (APP.activeSheet === "cast") {
+      renderCastSheet();
+    }
     LiveMirrorEngine.updateUi();
-    if (APP.activeSheet === "cast") renderCastSheet();
   });
 }
 
@@ -6989,11 +7353,6 @@ function armLiveVideoElement(url) {
   }
 }
 
-function startLiveMirror() {
-  SoundEngine.playUiTap();
-  LiveMirrorEngine.start();
-}
-
 function stopLiveMirror() {
   SoundEngine.playUiTap();
   LiveMirrorEngine.stop();
@@ -7001,12 +7360,6 @@ function stopLiveMirror() {
 
 function setLiveMirrorPreset(val) {
   if (LIVE_MIRROR_PRESETS[val]) LiveMirrorEngine.presetKey = val;
-}
-
-function setLiveMirrorProtocol(val) {
-  if (val === "mp4" || val === "hls") {
-    LiveMirrorEngine.protocol = val;
-  }
 }
 
 function toggleLiveMirrorLocalMute(checked) {
@@ -7023,7 +7376,82 @@ function getLivePlayerStatusLabel(live) {
     return durStr ? `Player pronto (${durStr} · ${tvStr})` : `Player pronto (${tvStr})`;
   }
   if (live && live.videoError) return `Erro player (${live.videoError})`;
+  if (live && live.prearming) return "Pré-aquecendo TV…";
   return "Preparando player…";
+}
+
+function handleInstantLiveCastClick(opts = {}) {
+  SoundEngine.playUiTap();
+  bindLiveVideoRemoteEvents();
+  const lv = getTvLiveVideoEl();
+  const forcePrompt = Boolean(opts && opts.forcePrompt);
+
+  if (LiveMirrorEngine.active && LiveMirrorEngine.tvConnected && !forcePrompt) {
+    openCastSheet();
+    return;
+  }
+
+  if (
+    !LiveMirrorEngine.active &&
+    LiveMirrorEngine.prearmed &&
+    LiveMirrorEngine.prearmSessionId &&
+    LiveMirrorEngine.prearmPostDone &&
+    lv &&
+    lv.readyState >= 1
+  ) {
+    const sid = LiveMirrorEngine.prearmSessionId;
+    LiveMirrorEngine.start({ sessionId: sid, skipProbe: true });
+    if (lv.remote && typeof lv.remote.prompt === "function") {
+      lv.remote.prompt()
+        .then(() => {
+          if (lv.remote.state === "connected") {
+            LiveMirrorEngine.tvConnected = true;
+            LiveMirrorEngine.lastCastMsg = "";
+            lv.play().catch(() => {});
+            if (APP.activeSheet === "cast") closeSheet();
+            LiveMirrorEngine.updateUi();
+          }
+        })
+        .catch((err) => {
+          const name = err && err.name ? err.name : "";
+          const msg = err && err.message ? err.message : "";
+          if (name === "AbortError") {
+            if (!LiveMirrorEngine.tvConnected) {
+              LiveMirrorEngine.stop();
+            }
+            return;
+          }
+          const durVal = lv.duration === Infinity ? "Inf" : (Number.isFinite(lv.duration) ? `${Math.round(lv.duration)}s` : "NaN");
+          const diag = `${name || "indisponível"}${msg ? ": " + msg : ""}, dur=${durVal}, rs=${lv.readyState}, avail=${LiveMirrorEngine.tvAvailable}`;
+          if (name === "NotFoundError") {
+            LiveMirrorEngine.lastCastMsg = `Nenhuma TV encontrada na mesma rede Wi-Fi (${diag}). Confira se a TV está ligada e no mesmo Wi-Fi.`;
+          } else if (name === "NotAllowedError") {
+            LiveMirrorEngine.lastCastMsg = `Seletor de TV bloqueado (${diag}). Toque em 'Escolher TV' abaixo.`;
+          } else {
+            LiveMirrorEngine.lastCastMsg = `Não foi possível abrir o seletor de TV (${diag}). Toque em 'Escolher TV' abaixo.`;
+          }
+          openCastSheet();
+          renderCastSheet();
+        });
+      return;
+    }
+    if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
+      try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
+    }
+    openCastSheet();
+    return;
+  }
+
+  if (LiveMirrorEngine.active && LiveMirrorEngine.ready) {
+    castLiveMirrorToTv();
+    return;
+  }
+
+  if (!LiveMirrorEngine.active) {
+    LiveMirrorEngine.start();
+  }
+  LiveMirrorEngine.lastCastMsg = "Preparando espelhamento ao vivo… assim que aparecer 'Player pronto', toque em 'Escolher TV'.";
+  openCastSheet();
 }
 
 function castLiveMirrorToTv() {
@@ -7031,12 +7459,12 @@ function castLiveMirrorToTv() {
   const url = LiveMirrorEngine.getStreamUrl();
   const lv = getTvLiveVideoEl();
   if (!LiveMirrorEngine.active || !url) {
-    LiveMirrorEngine.lastCastMsg = "Inicie primeiro o espelhamento ao vivo (ppng.io) abaixo.";
+    LiveMirrorEngine.lastCastMsg = "Toque em 'Escolher TV' para iniciar a transmissão ao vivo.";
     renderCastSheet();
     return;
   }
   if (!LiveMirrorEngine.ready) {
-    LiveMirrorEngine.lastCastMsg = "Aguardando os primeiros 3 segundos do bloco inicial… tente novamente em instantes.";
+    LiveMirrorEngine.lastCastMsg = "Preparando player ao vivo… tente tocar em 'Escolher TV' novamente.";
     renderCastSheet();
     return;
   }
@@ -7052,9 +7480,9 @@ function castLiveMirrorToTv() {
         if (lv.remote.state === "connected") {
           LiveMirrorEngine.tvConnected = true;
           LiveMirrorEngine.lastCastMsg = "";
-          LiveMirrorEngine.updateUi();
           lv.play().catch(() => {});
-          if (APP.activeSheet === "cast") renderCastSheet();
+          if (APP.activeSheet === "cast") closeSheet();
+          LiveMirrorEngine.updateUi();
         }
       })
       .catch((err) => {
@@ -7068,17 +7496,15 @@ function castLiveMirrorToTv() {
           return;
         }
         if (name === "NotSupportedError") {
-          LiveMirrorEngine.lastCastMsg = LiveMirrorEngine.mode === "hls"
-            ? `Remote Playback (${diag}) no formato HLS (.m3u8). Tente 'MP4 Direto (Remote Playback)' ou use o Web Video Caster.`
-            : `Remote Playback (${diag}) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente novamente ou envie pelo Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback indisponível neste aparelho (${diag}${LiveMirrorEngine.videoError ? ", " + LiveMirrorEngine.videoError : ""}). Toque em 'Parar transmissão na TV' e tente novamente.`;
         } else if (name === "NotFoundError") {
-          LiveMirrorEngine.lastCastMsg = `Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (${diag}). Confira o Wi-Fi da TV ou use o Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (${diag}). Confira o Wi-Fi da TV.`;
         } else if (name === "NotAllowedError") {
-          LiveMirrorEngine.lastCastMsg = `Remote Playback bloqueado (${diag}). Aguarde aparecer 'Player pronto' e toque novamente no botão 2.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback bloqueado (${diag}). Aguarde aparecer 'Player pronto' e toque em 'Escolher TV'.`;
         } else if (name === "InvalidStateError") {
-          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (${diag}). Aguarde 2 segundos e toque novamente.`;
+          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (${diag}). Aguarde um instante e toque em 'Escolher TV'.`;
         } else {
-          LiveMirrorEngine.lastCastMsg = `Remote Playback (${diag}) para stream ao vivo. Tente novamente ou envie pelo Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback (${diag}). Toque em 'Escolher TV' para tentar novamente.`;
         }
         renderCastSheet();
       });
@@ -7087,150 +7513,87 @@ function castLiveMirrorToTv() {
   if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
     try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
   }
-  LiveMirrorEngine.lastCastMsg = "Remote Playback indisponível neste navegador. Envie pelo Web Video Caster ou copie o link ao vivo.";
+  LiveMirrorEngine.lastCastMsg = "Remote Playback indisponível neste navegador.";
   renderCastSheet();
-}
-
-async function copyLiveMirrorUrl() {
-  SoundEngine.playUiTap();
-  const url = LiveMirrorEngine.getStreamUrl();
-  if (!url) return;
-  let copied = false;
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-    }
-  } catch (e) {}
-  LiveMirrorEngine.lastCastMsg = copied ? "Link ao vivo copiado: " + url : "Link ao vivo: " + url;
-  if (APP.activeSheet === "cast") renderCastSheet();
 }
 
 function renderCastSheet() {
   const body = document.getElementById("sheet-body");
   if (!body) return;
   const day = WORKOUT_PLAN[APP.selectedDayIdx] || WORKOUT_PLAN[0];
-  const videoUrl = getDayVideoUrl(day.id);
-  const wvcUrl = `wvc-x-callback://open?url=${encodeURIComponent(videoUrl)}&secure_uri=true`;
-  const video = getTvCastVideoEl();
-  const hasRemoteApi = Boolean(video && ((video.remote && typeof video.remote.prompt === "function") || typeof video.webkitShowPlaybackTargetPicker === "function"));
-  const connected = Boolean(APP.cast && APP.cast.connected);
   const tvActive = Boolean(APP.cast && APP.cast.tvMode);
   const live = LiveMirrorEngine;
-  const liveUrl = live.getStreamUrl();
-  const liveWvcUrl = liveUrl ? `wvc-x-callback://open?url=${encodeURIComponent(liveUrl)}&secure_uri=true` : "#";
   const playerStatus = getLivePlayerStatusLabel(live);
-  const modeTag = live.active
-    ? (live.mode === "mp4" ? "MP4 Ao Vivo" : (live.mode === "hls" ? "HLS Ao Vivo" : "WebM Ao Vivo"))
-    : "Experimental";
+  const statusTag = live.tvConnected
+    ? "TV Conectada"
+    : (live.active ? "Ao Vivo" : (live.prearmed ? "Pronto p/ 1 clique" : "Ao Vivo"));
 
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px;">
       <div>
-        <div class="t-muted">TV & Chromecast · ${day.short}</div>
+        <div class="t-muted">Espelhar Tela na TV · ${day.short}</div>
         <h2>Transmitir na TV</h2>
       </div>
       <button class="icon-btn" onclick="closeSheet()" aria-label="Fechar">${ICONS.close}</button>
     </div>
 
-    ${connected ? `
+    ${live.tvConnected ? `
       <div class="callout-note" style="margin-bottom:12px;">
-        <strong>Transmitindo 1080p:</strong> ${day.title} sincronizado com o controle remoto no celular.
+        <strong>Transmitindo na TV ao vivo:</strong> exatamente a tela do seu celular (abas, treino, onda, timer e som).
       </div>
-    ` : APP.cast.statusMsg ? `
-      <div class="callout-note" style="margin-bottom:12px;border-left-color:var(--warn);">
-        ${APP.cast.statusMsg}
+    ` : ""}
+
+    ${live.lastCastMsg ? `
+      <div class="callout-note" style="margin-bottom:12px;border-left-color:var(--warn);font-size:12px;">
+        ${live.lastCastMsg}
       </div>
     ` : ""}
 
     <div class="stack-12" style="margin-bottom:14px;">
-      <!-- MODO 1: 1080p PRÉ-RENDERIZADO -->
-      <div class="cast-mode-card">
-        <div class="row-between">
-          <strong style="font-size:14px;">Modo 1 · Treino 1080p (Recomendado)</strong>
-          <span class="tag">Zero delay</span>
-        </div>
-        <p class="t-muted" style="font-size:12px;">Vídeo completo do dia em 1080p com bips, onda e check-in automático ao terminar.</p>
-        ${connected ? `
-          <button class="btn btn-primary btn-block" onclick="castPrerenderedDayVideo({forcePrompt:true})">Trocar dispositivo da TV</button>
-          <button class="btn btn-block" onclick="stopBrowserCast()">Voltar só para o celular</button>
-        ` : `
-          <button class="btn btn-primary btn-block" onclick="castPrerenderedDayVideo({forcePrompt:true})">
-            ${ICONS.cast}
-            <span>${hasRemoteApi ? "Transmitir 1080p (Remote Playback)" : "Tentar Remote Playback"}</span>
-          </button>
-        `}
-        <button class="btn btn-block" onclick="openTvVideoPreview()">
-          ${ICONS.play}
-          <span>Abrir player 1080p (com botão Cast nativo)</span>
-        </button>
-        <a class="btn btn-block" href="${wvcUrl}" style="text-decoration:none;">
-          ${ICONS.external}
-          <span>Abrir 1080p no Web Video Caster</span>
-        </a>
-      </div>
-
-      <!-- MODO 2: ESPELHAMENTO AO VIVO VIA PPNG.IO -->
       <div class="cast-mode-card ${live.active ? 'is-live' : ''}">
         <div class="row-between">
-          <strong style="font-size:14px;">Modo 2 · Espelhar Site Ao Vivo (ppng.io)</strong>
-          <span class="tag">${modeTag}</span>
+          <strong style="font-size:14px;">Espelhamento Ao Vivo na TV</strong>
+          <span class="tag">${statusTag}</span>
         </div>
-        <p class="t-muted" style="font-size:12px;">Espelha exatamente a tela do seu celular (abas, botões, vídeo, onda, timer e som) ao vivo via ppng.io.</p>
-
-        <div class="grid-2" style="gap:8px;">
-          <select id="live-mirror-preset" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
-            ${Object.entries(LIVE_MIRROR_PRESETS).map(([k, v]) => `
-              <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
-            `).join("")}
-          </select>
-          <select id="live-mirror-protocol" onchange="setLiveMirrorProtocol(this.value)" ${live.active ? "disabled" : ""}>
-            <option value="mp4" ${live.protocol === "mp4" ? "selected" : ""}>MP4 Direto (Remote Playback)</option>
-            <option value="hls" ${live.protocol === "hls" ? "selected" : ""}>HLS Ao Vivo (.m3u8 · WVC/TV)</option>
-          </select>
-        </div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
-          <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
-          <span>Silenciar som no celular enquanto espelha na TV</span>
-        </label>
-
-        ${live.lastCastMsg ? `
-          <div class="callout-note" style="border-left-color:var(--warn);font-size:12px;">
-            ${live.lastCastMsg}
-          </div>
-        ` : ""}
+        <p class="t-muted" style="font-size:12px;">Mostra na TV exatamente o que aparece no celular em tempo real, com áudio sincronizado.</p>
 
         ${live.active ? `
           <div class="cast-telemetry" id="live-mirror-telemetry">
             <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> enviados · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
           </div>
-          <button class="btn btn-primary btn-block" onclick="castLiveMirrorToTv()">
-            ${ICONS.cast}
-            <span>${!live.ready ? "Aguardando 1º bloco (3s)…" : (live.videoMetaReady ? "2. Enviar transmissão ao vivo para TV" : "2. Enviar transmissão ao vivo para TV (Carregando…)")}</span>
-          </button>
-          <a class="btn btn-block" href="${liveWvcUrl}" style="text-decoration:none;">
-            ${ICONS.external}
-            <span>Enviar ao vivo pelo Web Video Caster</span>
-          </a>
-          <div class="row-between" style="gap:8px;">
-            <button class="btn btn-sm" style="flex:1;" onclick="copyLiveMirrorUrl()">Copiar link ao vivo</button>
-            <button class="btn btn-sm" style="flex:1;color:var(--danger);border-color:var(--danger);" onclick="stopLiveMirror()">Parar transmissão</button>
-          </div>
         ` : `
-          <button class="btn btn-muscle btn-block" onclick="startLiveMirror()">
-            ${ICONS.play}
-            <span>1. Iniciar espelhamento ao vivo (ppng.io)</span>
-          </button>
+          <div class="cast-telemetry" style="font-size:12px;">
+            <strong>Status:</strong> ${playerStatus}
+          </div>
         `}
+
+        <button class="btn btn-primary btn-block" onclick="handleInstantLiveCastClick({forcePrompt:true})">
+          ${ICONS.cast}
+          <span>${live.tvConnected ? "Trocar TV" : "Escolher TV"}</span>
+        </button>
+
+        ${live.active ? `
+          <button class="btn btn-block" style="color:var(--danger);border-color:var(--danger);" onclick="stopLiveMirror()">Parar transmissão na TV</button>
+        ` : ""}
+
+        <div style="margin-top:4px;">
+          <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-preset">Qualidade do vídeo</label>
+          <select id="live-mirror-preset" style="width:100%;" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
+            ${Object.entries(LIVE_MIRROR_PRESETS).map(([k, v]) => `
+              <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
+            `).join("")}
+          </select>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
+          <span>Silenciar som no celular enquanto espelha na TV</span>
+        </label>
       </div>
 
       <button class="btn ${tvActive ? 'btn-muscle' : ''} btn-block" onclick="toggleTvMode()">
         ${tvActive ? "Sair do Modo Tela Ligada" : "Manter Tela Ligada (Modo TV)"}
       </button>
-
-      <div style="text-align:center;">
-        <button class="link-quiet" onclick="copyAppUrlForTv()">Copiar link do MP4 1080p</button>
-      </div>
     </div>
   `;
 }
@@ -7427,8 +7790,6 @@ function updateHeaderHUD() {
 function selectDay(idx) {
   APP.selectedDayIdx = idx;
   APP.activeExIdx = 0;
-  const day = WORKOUT_PLAN[idx];
-  if (day) preloadCastVideoForDay(day);
   renderTreinoTab();
 }
 
@@ -8389,7 +8750,7 @@ function renderTreinoTab() {
         <button class="icon-btn" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
         <button class="icon-btn" onclick="toggleMute()" aria-label="Som">${APP.state.muted ? ICONS.soundOff : ICONS.soundOn}</button>
         <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
-        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode || (typeof LiveMirrorEngine !== 'undefined' && LiveMirrorEngine.active)) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="openCastSheet()" title="Transmitir na TV (1080p ou Ao Vivo)" aria-label="Transmitir treino na TV">${ICONS.cast}</button>
+        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode || (typeof LiveMirrorEngine !== 'undefined' && LiveMirrorEngine.active)) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="handleInstantLiveCastClick()" title="Transmitir na TV" aria-label="Transmitir na TV">${ICONS.cast}</button>
       </div>
     </div>
 
@@ -9433,7 +9794,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   updateHeaderHUD();
-  initTvCastManager();
+  LiveMirrorEngine.prearm();
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("online", () => {
+      if (!LiveMirrorEngine.active && !LiveMirrorEngine.prearmed) LiveMirrorEngine.prearm();
+    });
+  }
   if (isActiveSessionFresh(APP.state.activeSession) && APP.state.activeSession.wasInWorkout) {
     restoreActiveWorkoutSession({ autoStart: false });
   } else {
