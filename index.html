@@ -1192,6 +1192,61 @@
   .tv-ex-row.done {
     opacity: 0.72;
   }
+  .live-mirror-pill {
+    display: none;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    z-index: 65;
+    max-width: calc(100vw - 24px);
+    background: #102A22;
+    color: #E7F7F0;
+    border: 1px solid #1E6B52;
+    border-radius: 999px;
+    padding: 6px 12px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: var(--shadow-float);
+  }
+  .live-mirror-pill.open {
+    display: flex;
+  }
+  .live-mirror-pill-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .cast-mode-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cast-mode-card.is-live {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+  }
+  .cast-telemetry {
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+  }
 
   /* Tabela de séries estilo Hevy / Strong */
   .set-table-head {
@@ -1483,7 +1538,7 @@
       </button>
       <button class="icon-btn" id="btn-sound-quick" onclick="toggleMute()" title="Som" aria-label="Alternar som"></button>
       <button class="icon-btn" id="btn-flip-quick" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus"></button>
-      <button class="icon-btn" id="btn-cast-quick" onclick="handleCastButtonClick()" title="Transmitir na TV (1080p)" aria-label="Transmitir treino na TV"></button>
+      <button class="icon-btn" id="btn-cast-quick" onclick="openCastSheet()" title="Transmitir na TV (1080p ou Ao Vivo)" aria-label="Transmitir treino na TV"></button>
     </div>
   </header>
 
@@ -1493,6 +1548,16 @@
     <section id="tab-progresso" class="tab-panel"></section>
     <section id="tab-guia" class="tab-panel"></section>
   </main>
+
+  <!-- Pill Flutuante de Espelhamento Ao Vivo (ppng.io) -->
+  <div class="live-mirror-pill" id="live-mirror-pill">
+    <span onclick="openCastSheet()" style="cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+      <span class="tv-live-dot"></span>
+      <span id="live-mirror-pill-txt">AO VIVO TV</span>
+    </span>
+    <button class="live-mirror-pill-btn" onclick="openCastSheet()">Abrir</button>
+    <button class="live-mirror-pill-btn" onclick="stopLiveMirror()" style="background:rgba(220,38,38,0.85);">Parar</button>
+  </div>
 
   <!-- Barra Flutuante Discreta de Descanso -->
   <div class="rest-bar" id="rest-bar">
@@ -1541,6 +1606,7 @@
     </div>
   </div>
   <video id="tv-cast-video" playsinline webkit-playsinline preload="metadata"></video>
+  <video id="tv-live-video" playsinline webkit-playsinline preload="none" style="position:fixed;right:2px;bottom:2px;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;"></video>
   <div class="tv-preview-tip">Toque no ícone de Cast no canto do player ou em "Transmitir na TV" acima para enviar para sua Google TV. Ao terminar o vídeo, o check-in pós-treino abre automaticamente.</div>
 </div>
 
@@ -4279,17 +4345,80 @@ function openPwaGuideSheet() {
    --------------------------------------------------------------------- */
 const SoundEngine = {
   ctx: null,
-  ensure() {
-    if (APP.state.muted) return null;
+  masterGain: null,
+  localGain: null,
+  mirrorDest: null,
+  keepAliveOsc: null,
+  keepAliveGain: null,
+  muteLocal: false,
+  ensureContext() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       if (!this.ctx) this.ctx = new AudioCtx();
       if (this.ctx.state === "suspended") this.ctx.resume();
+      if (!this.masterGain && typeof this.ctx.createGain === "function") {
+        this.masterGain = this.ctx.createGain();
+        this.localGain = this.ctx.createGain();
+        this.localGain.gain.value = this.muteLocal ? 0 : 1;
+        this.masterGain.connect(this.localGain);
+        this.localGain.connect(this.ctx.destination);
+      }
       return this.ctx;
     } catch (e) {
       return null;
     }
+  },
+  ensure() {
+    if (APP.state.muted) return null;
+    return this.ensureContext();
+  },
+  getOutputNode() {
+    return this.masterGain || (this.ctx && this.ctx.destination) || null;
+  },
+  setLocalMute(muted) {
+    this.muteLocal = Boolean(muted);
+    if (this.localGain && this.ctx) {
+      try {
+        this.localGain.gain.setValueAtTime(this.muteLocal ? 0 : 1, this.ctx.currentTime);
+      } catch (e) {
+        this.localGain.gain.value = this.muteLocal ? 0 : 1;
+      }
+    }
+  },
+  getMirrorAudioStream() {
+    const ctx = this.ensureContext();
+    if (!ctx || typeof ctx.createMediaStreamDestination !== "function") return null;
+    try {
+      if (!this.mirrorDest) {
+        this.mirrorDest = ctx.createMediaStreamDestination();
+        if (this.masterGain) this.masterGain.connect(this.mirrorDest);
+      }
+      if (!this.keepAliveOsc && typeof ctx.createOscillator === "function") {
+        this.keepAliveOsc = ctx.createOscillator();
+        this.keepAliveGain = ctx.createGain();
+        this.keepAliveOsc.frequency.value = 20;
+        this.keepAliveGain.gain.value = 0.00001;
+        this.keepAliveOsc.connect(this.keepAliveGain);
+        this.keepAliveGain.connect(this.mirrorDest);
+        this.keepAliveOsc.start();
+      }
+      return this.mirrorDest.stream || null;
+    } catch (e) {
+      return null;
+    }
+  },
+  stopMirrorAudio() {
+    try {
+      if (this.keepAliveOsc) {
+        this.keepAliveOsc.stop();
+        this.keepAliveOsc.disconnect();
+      }
+      if (this.keepAliveGain) this.keepAliveGain.disconnect();
+    } catch (e) {}
+    this.keepAliveOsc = null;
+    this.keepAliveGain = null;
+    this.setLocalMute(false);
   },
   tone(freq, dur, type = "sine", vol = 0.2, delay = 0) {
     const ctx = this.ensure();
@@ -4304,7 +4433,8 @@ const SoundEngine = {
       gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      const out = this.getOutputNode();
+      if (out) gain.connect(out);
       osc.start(now);
       osc.stop(now + dur + 0.02);
     } catch (e) {}
@@ -4382,7 +4512,8 @@ const SoundEngine = {
         gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        const out = this.getOutputNode();
+        if (out) gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.15);
       } else if (phase === "hold") {
@@ -4398,7 +4529,8 @@ const SoundEngine = {
         gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        const out = this.getOutputNode();
+        if (out) gain.connect(out);
         osc.start(now);
         osc.stop(now + 0.18);
       } else if (phase === "rep") {
@@ -4544,7 +4676,8 @@ function findJumpTimeForExercise(dayId, exIdx, preferWork = false) {
 }
 
 function applyCastUi() {
-  const active = Boolean(APP.cast && (APP.cast.connected || APP.cast.tvMode));
+  const liveActive = typeof LiveMirrorEngine !== "undefined" && Boolean(LiveMirrorEngine.active);
+  const active = Boolean((APP.cast && (APP.cast.connected || APP.cast.tvMode)) || liveActive);
   const root = typeof document !== "undefined" && document.documentElement;
   if (root && root.classList) root.classList.toggle("tv-mode", Boolean(APP.cast && APP.cast.tvMode));
   const homeBtn = document.getElementById("btn-cast-quick");
@@ -5027,6 +5160,1214 @@ function openCastSheet() {
   if (bd) bd.classList.add("open");
 }
 
+function castPrerenderedDayVideo(opts = {}) {
+  return handleCastButtonClick(opts);
+}
+
+/* ---------------------------------------------------------------------
+   ESPELHAMENTO AO VIVO DO SITE VIA PPNG.IO (fMP4 HLS + WEBM FALLBACK)
+   --------------------------------------------------------------------- */
+function concatUint8(arrays) {
+  let total = 0;
+  for (let i = 0; i < arrays.length; i++) total += arrays[i].byteLength;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (let i = 0; i < arrays.length; i++) {
+    out.set(arrays[i], off);
+    off += arrays[i].byteLength;
+  }
+  return out;
+}
+
+function readU32(u8, off) {
+  return ((u8[off] << 24) >>> 0) + (u8[off + 1] << 16) + (u8[off + 2] << 8) + u8[off + 3];
+}
+
+function readType4(u8, off) {
+  return String.fromCharCode(u8[off], u8[off + 1], u8[off + 2], u8[off + 3]);
+}
+
+function parseIsoBoxes(u8, start = 0, end = u8.byteLength) {
+  const boxes = [];
+  let off = start;
+  while (off + 8 <= end) {
+    let size = readU32(u8, off);
+    const type = readType4(u8, off + 4);
+    let hdr = 8;
+    if (size === 1) {
+      if (off + 16 > end) break;
+      const hi = readU32(u8, off + 8);
+      const lo = readU32(u8, off + 12);
+      size = hi * 4294967296 + lo;
+      hdr = 16;
+    } else if (size === 0) {
+      break;
+    }
+    if (size < hdr || off + size > end) break;
+    boxes.push({ type, start: off, end: off + size, dataStart: off + hdr, bytes: u8.subarray(off, off + size) });
+    off += size;
+  }
+  return { boxes, consumed: off };
+}
+
+class Mp4HlsMuxer {
+  constructor(opts = {}) {
+    this.targetSegSec = opts.targetSegSec || 2.8;
+    this.pending = new Uint8Array(0);
+    this.initParts = [];
+    this.seenFtyp = false;
+    this.seenMoov = false;
+    this.initBytes = null;
+    this.tracks = {};
+    this.primaryTrackId = null;
+    this.pendingMoof = null;
+    this.pendingMoofDurSec = 0;
+    this.curSegParts = [];
+    this.curSegDur = 0;
+    this.seq = 0;
+    this.lastEmitTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.onInitReady = opts.onInitReady || null;
+    this.onSegment = opts.onSegment || null;
+  }
+
+  _parseMoov(moovBox) {
+    const traks = parseIsoBoxes(moovBox.bytes, 8, moovBox.bytes.byteLength).boxes;
+    for (const child of traks) {
+      if (child.type === "trak") {
+        let trackId = null;
+        let timescale = 0;
+        let handler = "";
+        const trakKids = parseIsoBoxes(child.bytes, 8, child.bytes.byteLength).boxes;
+        for (const tk of trakKids) {
+          if (tk.type === "tkhd" && tk.bytes.byteLength >= 24) {
+            const ver = tk.bytes[8];
+            trackId = ver === 1 ? readU32(tk.bytes, 28) : readU32(tk.bytes, 20);
+          } else if (tk.type === "mdia") {
+            const mdiaKids = parseIsoBoxes(tk.bytes, 8, tk.bytes.byteLength).boxes;
+            for (const mk of mdiaKids) {
+              if (mk.type === "mdhd" && mk.bytes.byteLength >= 24) {
+                const ver = mk.bytes[8];
+                timescale = ver === 1 ? readU32(mk.bytes, 28) : readU32(mk.bytes, 20);
+              } else if (mk.type === "hdlr" && mk.bytes.byteLength >= 20) {
+                handler = readType4(mk.bytes, 16);
+              }
+            }
+          }
+        }
+        if (trackId && timescale > 0) {
+          this.tracks[trackId] = { timescale, handler, defaultDur: 0 };
+          if (handler === "vide" || !this.primaryTrackId) this.primaryTrackId = trackId;
+        }
+      } else if (child.type === "mvex") {
+        const mvexKids = parseIsoBoxes(child.bytes, 8, child.bytes.byteLength).boxes;
+        for (const mx of mvexKids) {
+          if (mx.type === "trex" && mx.bytes.byteLength >= 28) {
+            const tid = readU32(mx.bytes, 12);
+            const defDur = readU32(mx.bytes, 20);
+            if (this.tracks[tid]) this.tracks[tid].defaultDur = defDur;
+          }
+        }
+      }
+    }
+  }
+
+  _parseMoofDurationSec(moofBox) {
+    const kids = parseIsoBoxes(moofBox.bytes, 8, moofBox.bytes.byteLength).boxes;
+    let bestDurSec = 0;
+    for (const child of kids) {
+      if (child.type !== "traf") continue;
+      const trafKids = parseIsoBoxes(child.bytes, 8, child.bytes.byteLength).boxes;
+      let trackId = null;
+      let tfhdDefaultDur = 0;
+      let totalSampleDur = 0;
+      for (const tk of trafKids) {
+        const b = tk.bytes;
+        if (tk.type === "tfhd" && b.byteLength >= 16) {
+          const flags = readU32(b, 8) & 0x00ffffff;
+          trackId = readU32(b, 12);
+          let p = 16;
+          if (flags & 0x000001) p += 8; // base_data_offset
+          if (flags & 0x000002) p += 4; // sample_description_index
+          if (flags & 0x000008 && p + 4 <= b.byteLength) {
+            tfhdDefaultDur = readU32(b, p);
+          }
+        } else if (tk.type === "trun" && b.byteLength >= 16) {
+          const flags = readU32(b, 8) & 0x00ffffff;
+          const sampleCount = readU32(b, 12);
+          let p = 16;
+          if (flags & 0x000001) p += 4; // data_offset
+          if (flags & 0x000004) p += 4; // first_sample_flags
+          const hasDur = Boolean(flags & 0x000100);
+          const hasSz = Boolean(flags & 0x000200);
+          const hasFlags = Boolean(flags & 0x000400);
+          const hasCts = Boolean(flags & 0x000800);
+          const tInfo = (trackId && this.tracks[trackId]) || null;
+          const fallbackDur = tfhdDefaultDur || (tInfo && tInfo.defaultDur) || 0;
+          if (!hasDur) {
+            totalSampleDur += sampleCount * fallbackDur;
+          } else {
+            const stride = (hasDur ? 4 : 0) + (hasSz ? 4 : 0) + (hasFlags ? 4 : 0) + (hasCts ? 4 : 0);
+            for (let i = 0; i < sampleCount && p + 4 <= b.byteLength; i++) {
+              totalSampleDur += readU32(b, p);
+              p += stride;
+            }
+          }
+        }
+      }
+      const tInfo = trackId && this.tracks[trackId];
+      if (tInfo && tInfo.timescale > 0 && totalSampleDur > 0) {
+        const sec = totalSampleDur / tInfo.timescale;
+        if (trackId === this.primaryTrackId) return sec;
+        if (sec > bestDurSec) bestDurSec = sec;
+      }
+    }
+    return bestDurSec;
+  }
+
+  push(chunkBytes) {
+    const incoming = chunkBytes instanceof Uint8Array ? chunkBytes : new Uint8Array(chunkBytes);
+    if (!incoming.byteLength) return [];
+    const buf = this.pending.byteLength ? concatUint8([this.pending, incoming]) : incoming;
+    const { boxes, consumed } = parseIsoBoxes(buf, 0, buf.byteLength);
+    this.pending = consumed < buf.byteLength ? buf.slice(consumed) : new Uint8Array(0);
+
+    const emitted = [];
+    for (const box of boxes) {
+      const copy = box.bytes.slice();
+      if (box.type === "ftyp" || box.type === "moov") {
+        if (!this.initBytes) {
+          this.initParts.push(copy);
+          if (box.type === "ftyp") this.seenFtyp = true;
+          if (box.type === "moov") {
+            this.seenMoov = true;
+            this._parseMoov(box);
+          }
+          if (this.seenFtyp && this.seenMoov) {
+            this.initBytes = concatUint8(this.initParts);
+            this.initParts = [];
+            if (typeof this.onInitReady === "function") this.onInitReady(this.initBytes);
+          }
+        }
+      } else if (box.type === "moof") {
+        this.pendingMoof = copy;
+        this.pendingMoofDurSec = this._parseMoofDurationSec(box);
+      } else if (box.type === "mdat") {
+        if (this.pendingMoof) {
+          this.curSegParts.push(this.pendingMoof, copy);
+          let dSec = this.pendingMoofDurSec;
+          if (dSec <= 0) {
+            const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+            dSec = Math.max(0.25, Math.min(4.0, (now - this.lastEmitTs) / 1000));
+          }
+          this.curSegDur += dSec;
+          this.pendingMoof = null;
+          this.pendingMoofDurSec = 0;
+
+          if (this.initBytes && this.curSegDur >= this.targetSegSec) {
+            emitted.push(this._flushSegment());
+          }
+        }
+      }
+    }
+    return emitted;
+  }
+
+  _flushSegment() {
+    const bytes = concatUint8(this.curSegParts);
+    const dur = Math.max(0.5, Number(this.curSegDur.toFixed(3)));
+    const seg = { seq: this.seq++, dur, bytes };
+    this.curSegParts = [];
+    this.curSegDur = 0;
+    this.lastEmitTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (typeof this.onSegment === "function") this.onSegment(seg);
+    return seg;
+  }
+
+  flush() {
+    if (!this.initBytes || !this.curSegParts.length) return null;
+    return this._flushSegment();
+  }
+
+  static buildPlaylist(baseUrl, segs) {
+    if (!segs || !segs.length) return "";
+    let maxDur = 3;
+    for (let i = 0; i < segs.length; i++) {
+      maxDur = Math.max(maxDur, Math.ceil(segs[i].dur));
+    }
+    const lines = [
+      "#EXTM3U",
+      "#EXT-X-VERSION:7",
+      `#EXT-X-TARGETDURATION:${maxDur}`,
+      `#EXT-X-MEDIA-SEQUENCE:${segs[0].seq}`,
+      `#EXT-X-MAP:URI="${baseUrl}-init.mp4"`
+    ];
+    for (let i = 0; i < segs.length; i++) {
+      lines.push(`#EXTINF:${segs[i].dur.toFixed(3)},`);
+      lines.push(`${baseUrl}-seg-${segs[i].seq}.m4s`);
+    }
+    return lines.join("\n") + "\n";
+  }
+}
+
+class PpngHlsPublisher {
+  constructor(opts = {}) {
+    const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    this.sessionId = opts.sessionId || `cadence-${rand}`;
+    this.baseUrl = opts.baseUrl || `https://ppng.io/${this.sessionId}`;
+    this.playlistUrl = `${this.baseUrl}-live.m3u8`;
+    this.initUrl = `${this.baseUrl}-init.mp4`;
+    this.maxWindow = opts.maxWindow || 4;
+    this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(window) : null);
+    this.onStats = opts.onStats || null;
+
+    this.active = false;
+    this.initBytes = null;
+    this.windowSegs = [];
+    this.initCtrl = null;
+    this.playlistCtrl = null;
+    this.playlistText = "";
+    this.bytesSent = 0;
+    this.segmentsReady = 0;
+    this.tvFetches = 0;
+    this.errors = 0;
+    this.stateLabel = "Iniciando";
+  }
+
+  start() {
+    this.active = true;
+    this.stateLabel = "Preparando 1º bloco…";
+    this._emitStats();
+  }
+
+  stop() {
+    this.active = false;
+    this.stateLabel = "Encerrado";
+    if (this.initCtrl) { try { this.initCtrl.abort(); } catch (e) {} this.initCtrl = null; }
+    if (this.playlistCtrl) { try { this.playlistCtrl.abort(); } catch (e) {} this.playlistCtrl = null; }
+    for (const seg of this.windowSegs) {
+      if (seg.ctrl) { try { seg.ctrl.abort(); } catch (e) {} }
+      seg.bytes = null;
+    }
+    this.windowSegs = [];
+    this.initBytes = null;
+  }
+
+  setInit(bytes) {
+    if (!this.active) return;
+    this.initBytes = bytes;
+    this._runInitLoop();
+  }
+
+  pushSegment(seg) {
+    if (!this.active) return;
+    this.segmentsReady++;
+    const entry = {
+      seq: seg.seq,
+      dur: seg.dur,
+      bytes: seg.bytes,
+      url: `${this.baseUrl}-seg-${seg.seq}.m4s`,
+      ctrl: null,
+      reads: 0,
+      alive: true
+    };
+    this.windowSegs.push(entry);
+    while (this.windowSegs.length > this.maxWindow) {
+      const old = this.windowSegs.shift();
+      old.alive = false;
+      if (old.ctrl) { try { old.ctrl.abort(); } catch (e) {} old.ctrl = null; }
+      old.bytes = null;
+    }
+    this._runSegLoop(entry);
+    this.playlistText = Mp4HlsMuxer.buildPlaylist(this.baseUrl, this.windowSegs);
+    this.stateLabel = this.tvFetches > 0 ? "Transmitindo na TV" : "Pronto para TV";
+    this._republishPlaylist();
+    this._emitStats();
+  }
+
+  _emitStats() {
+    if (typeof this.onStats === "function") {
+      this.onStats({
+        bytesSent: this.bytesSent,
+        segmentsReady: this.segmentsReady,
+        tvFetches: this.tvFetches,
+        errors: this.errors,
+        stateLabel: this.stateLabel,
+        ready: Boolean(this.initBytes && this.windowSegs.length >= 1)
+      });
+    }
+  }
+
+  async _postOnce(url, body, contentType, ctrl) {
+    if (!this.fetchImpl) return { ok: false, status: 0 };
+    return this.fetchImpl(url, {
+      method: "POST",
+      headers: { "Content-Type": contentType },
+      body,
+      signal: ctrl.signal,
+      cache: "no-store"
+    });
+  }
+
+  async _runInitLoop() {
+    let backoff = 400;
+    while (this.active && this.initBytes) {
+      const ctrl = new AbortController();
+      this.initCtrl = ctrl;
+      try {
+        const res = await this._postOnce(this.initUrl, this.initBytes, "video/mp4", ctrl);
+        if (!this.active) break;
+        if (res && res.ok) {
+          this.bytesSent += this.initBytes.byteLength;
+          this.tvFetches++;
+          backoff = 400;
+          this._emitStats();
+          await new Promise(r => setTimeout(r, 40));
+          continue;
+        }
+        this.errors++;
+      } catch (e) {
+        if (!this.active || (e && e.name === "AbortError")) break;
+        this.errors++;
+      }
+      this._emitStats();
+      await new Promise(r => setTimeout(r, backoff));
+      backoff = Math.min(4000, backoff * 2);
+    }
+  }
+
+  _republishPlaylist() {
+    if (!this.active || !this.playlistText) return;
+    if (this.playlistCtrl) {
+      try { this.playlistCtrl.abort(); } catch (e) {}
+      this.playlistCtrl = null;
+    }
+    this._runPlaylistLoop();
+  }
+
+  async _runPlaylistLoop() {
+    let backoff = 400;
+    while (this.active && this.playlistText) {
+      const ctrl = new AbortController();
+      this.playlistCtrl = ctrl;
+      const snapshot = this.playlistText;
+      try {
+        const res = await this._postOnce(this.playlistUrl, snapshot, "application/vnd.apple.mpegurl", ctrl);
+        if (!this.active || ctrl.signal.aborted) break;
+        if (res && res.ok) {
+          this.bytesSent += snapshot.length;
+          this.tvFetches++;
+          this.stateLabel = "Transmitindo na TV";
+          backoff = 400;
+          this._emitStats();
+          await new Promise(r => setTimeout(r, 40));
+          continue;
+        }
+        this.errors++;
+      } catch (e) {
+        if (!this.active || (e && e.name === "AbortError")) break;
+        this.errors++;
+      }
+      this._emitStats();
+      await new Promise(r => setTimeout(r, backoff));
+      backoff = Math.min(4000, backoff * 2);
+    }
+  }
+
+  async _runSegLoop(entry) {
+    let backoff = 400;
+    while (this.active && entry.alive && entry.bytes && entry.reads < 4) {
+      const ctrl = new AbortController();
+      entry.ctrl = ctrl;
+      try {
+        const res = await this._postOnce(entry.url, entry.bytes, "video/mp4", ctrl);
+        if (!this.active || !entry.alive || ctrl.signal.aborted) break;
+        if (res && res.ok) {
+          this.bytesSent += entry.bytes.byteLength;
+          entry.reads++;
+          this.tvFetches++;
+          this.stateLabel = "Transmitindo na TV";
+          backoff = 400;
+          this._emitStats();
+          await new Promise(r => setTimeout(r, 40));
+          continue;
+        }
+        this.errors++;
+      } catch (e) {
+        if (!this.active || !entry.alive || (e && e.name === "AbortError")) break;
+        this.errors++;
+      }
+      this._emitStats();
+      await new Promise(r => setTimeout(r, backoff));
+      backoff = Math.min(4000, backoff * 2);
+    }
+  }
+}
+
+class PpngWebmPublisher {
+  constructor(opts = {}) {
+    const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    this.sessionId = opts.sessionId || `cadence-w-${rand}`;
+    this.playlistUrl = opts.url || `https://ppng.io/${this.sessionId}.webm`;
+    this.mimeType = opts.mimeType || "video/webm";
+    this.onStats = opts.onStats || null;
+    this.active = false;
+    this.initChunk = null;
+    this.queue = [];
+    this.maxQueue = 16;
+    this.ctrl = null;
+    this.writerCtrl = null;
+    this.bytesSent = 0;
+    this.tvFetches = 0;
+    this.errors = 0;
+    this.stateLabel = "Pronto (WebM)";
+  }
+
+  start() {
+    this.active = true;
+    this._runPipeLoop();
+  }
+
+  stop() {
+    this.active = false;
+    if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
+    if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
+    this.queue = [];
+    this.initChunk = null;
+  }
+
+  pushChunk(u8) {
+    if (!this.active || !u8 || !u8.byteLength) return;
+    if (!this.initChunk) {
+      this.initChunk = u8;
+      this._emitStats();
+    }
+    if (this.writerCtrl) {
+      try {
+        this.writerCtrl.enqueue(u8);
+        this.bytesSent += u8.byteLength;
+        this._emitStats();
+        return;
+      } catch (e) {}
+    }
+    this.queue.push(u8);
+    while (this.queue.length > this.maxQueue) this.queue.shift();
+  }
+
+  _emitStats() {
+    if (typeof this.onStats === "function") {
+      this.onStats({
+        bytesSent: this.bytesSent,
+        segmentsReady: this.queue.length + (this.initChunk ? 1 : 0),
+        tvFetches: this.tvFetches,
+        errors: this.errors,
+        stateLabel: this.stateLabel,
+        ready: Boolean(this.initChunk)
+      });
+    }
+  }
+
+  async _runPipeLoop() {
+    let backoff = 400;
+    while (this.active) {
+      const ctrl = new AbortController();
+      this.ctrl = ctrl;
+      try {
+        const self = this;
+        const stream = new ReadableStream({
+          start(controller) {
+            self.writerCtrl = controller;
+            if (self.initChunk) {
+              controller.enqueue(self.initChunk);
+              self.bytesSent += self.initChunk.byteLength;
+            }
+            while (self.queue.length) {
+              const c = self.queue.shift();
+              controller.enqueue(c);
+              self.bytesSent += c.byteLength;
+            }
+          },
+          cancel() {
+            self.writerCtrl = null;
+          }
+        });
+        const res = await fetch(this.playlistUrl, {
+          method: "POST",
+          headers: { "Content-Type": this.mimeType },
+          body: stream,
+          duplex: "half",
+          signal: ctrl.signal,
+          cache: "no-store"
+        });
+        this.writerCtrl = null;
+        if (!this.active) break;
+        if (res && res.ok) {
+          this.tvFetches++;
+          this.stateLabel = "Transmitindo (WebM)";
+          backoff = 400;
+          this._emitStats();
+          await new Promise(r => setTimeout(r, 100));
+          continue;
+        }
+        this.errors++;
+      } catch (e) {
+        this.writerCtrl = null;
+        if (!this.active || (e && e.name === "AbortError")) break;
+        this.errors++;
+      }
+      this._emitStats();
+      await new Promise(r => setTimeout(r, backoff));
+      backoff = Math.min(4000, backoff * 2);
+    }
+  }
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r, fill, stroke, lineW = 2) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW; ctx.stroke(); }
+}
+
+function drawWrappedCanvasText(ctx, text, x, y, maxW, lineH, maxLines = 3) {
+  const words = String(text || "").split(/\s+/);
+  let cur = "";
+  let line = 0;
+  for (let i = 0; i < words.length; i++) {
+    const cand = cur ? `${cur} ${words[i]}` : words[i];
+    if (ctx.measureText(cand).width <= maxW) {
+      cur = cand;
+    } else {
+      if (cur) {
+        ctx.fillText(cur, x, y + line * lineH);
+        line++;
+        if (line >= maxLines) return;
+      }
+      cur = words[i];
+    }
+  }
+  if (cur && line < maxLines) ctx.fillText(cur, x, y + line * lineH);
+}
+
+function renderLiveMirrorFrame(canvas, ctx) {
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const sx = cw / 1920;
+  const sy = ch / 1080;
+  ctx.save();
+  ctx.scale(sx, sy);
+
+  const W = 1920, H = 1080;
+  ctx.fillStyle = "#0E1114";
+  ctx.fillRect(0, 0, W, H);
+
+  // Header
+  drawRoundedRect(ctx, 56, 30, 156, 48, 12, "#19A974");
+  ctx.fillStyle = "#0A0E0C";
+  ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("CADENCE", 134, 62);
+
+  drawRoundedRect(ctx, 228, 34, 134, 40, 20, "#102A22", "#19A974", 2);
+  ctx.fillStyle = "#22C55E";
+  ctx.beginPath();
+  ctx.arc(250, 54, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#E7F7F0";
+  ctx.font = "800 17px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("AO VIVO", 266, 60);
+
+  const day = WORKOUT_PLAN[APP.selectedDayIdx] || WORKOUT_PLAN[0];
+  ctx.fillStyle = "#F4F6F8";
+  ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.fillText(day ? day.title : "Cadence", 384, 64);
+
+  ctx.strokeStyle = "#262D38";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(56, 104);
+  ctx.lineTo(W - 56, 104);
+  ctx.stroke();
+
+  // 1. Debrief Post-Workout Sheet Live Mirror
+  if (APP.activeSheet === "debrief" && window.__pendingDebrief) {
+    const p = window.__pendingDebrief;
+    drawRoundedRect(ctx, 220, 170, W - 440, H - 300, 32, "#161B22", "#19A974", 3);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("CHECK-IN PÓS-TREINO", W / 2, 245);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 54px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(p.title || "Treino Concluído!", W / 2, 325);
+    ctx.fillStyle = "#19A974";
+    ctx.font = "700 36px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${p.kcal} kcal   ·   +${p.xp} XP`, W / 2, 415);
+
+    const rir = document.getElementById("debrief-rir")?.value || "1-2";
+    const doms = document.getElementById("debrief-doms")?.value || "2";
+    drawRoundedRect(ctx, 460, 490, 460, 140, 20, "#101419", "#262D38", 2);
+    drawRoundedRect(ctx, 1000, 490, 460, 140, 20, "#101419", "#262D38", 2);
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Esforço (RIR)", 690, 540);
+    ctx.fillText("Dor muscular (0-4)", 1230, 540);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 38px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`RIR ${rir}`, 690, 595);
+    ctx.fillText(`Nível ${doms}`, 1230, 595);
+
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "400 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Responda no celular para salvar a sessão e atualizar sua ofensiva", W / 2, 740);
+    ctx.restore();
+    return;
+  }
+
+  // 2. Timer / Corda Sheet Live Mirror
+  if (APP.activeSheet === "timer" && (APP.restTimer.active || APP.ropeTimer.active)) {
+    drawRoundedRect(ctx, 320, 200, W - 640, H - 360, 32, "#161B22", "#38BDF8", 3);
+    ctx.textAlign = "center";
+    if (APP.ropeTimer.active) {
+      const rt = APP.ropeTimer;
+      ctx.fillStyle = rt.phase === "work" ? "#E8713A" : "#38BDF8";
+      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(`CORDA · ROUND ${rt.currentRound}/${rt.rounds} · ${rt.phase === "work" ? "PULAR" : "PAUSA"}`, W / 2, 320);
+      ctx.fillStyle = "#F4F6F8";
+      ctx.font = "800 180px ui-monospace, Menlo, monospace";
+      ctx.fillText(formatTime(rt.remainingSec), W / 2, 560);
+    } else {
+      const r = APP.restTimer;
+      ctx.fillStyle = "#38BDF8";
+      ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(r.label || "DESCANSO", W / 2, 320);
+      ctx.fillStyle = "#F4F6F8";
+      ctx.font = "800 180px ui-monospace, Menlo, monospace";
+      ctx.fillText(formatTime(r.remainingSec), W / 2, 560);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 3. Active Workout Live Mirror (Exact DOM Video + Cadence Canvas + Timers)
+  if (APP.workoutActive && day && day.exercises && day.exercises.length) {
+    const ex = getCurrentActiveExercise() || day.exercises[0];
+    const p = APP.player || {};
+    const totalEx = day.exercises.length;
+    const exNum = Math.min(totalEx, (APP.activeExIdx || 0) + 1);
+
+    const pillTxt = `EXERCÍCIO ${exNum} / ${totalEx}`;
+    drawRoundedRect(ctx, 1340, 32, 220, 44, 12, "#161B22", "#262D38", 2);
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(pillTxt, 1450, 62);
+
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "700 26px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(formatTime(APP.workoutElapsedSec || 0), W - 56, 63);
+
+    // Left card: Exercise Demo + How-To
+    drawRoundedRect(ctx, 56, 130, 900, 808, 24, "#161B22", "#262D38", 2);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 34px -apple-system, BlinkMacSystemFont, sans-serif";
+    drawWrappedCanvasText(ctx, ex.name, 84, 184, 836, 40, 2);
+
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "600 21px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${ex.equip || ""} · ${ex.targetLabel || ""}`.replace(/^\s*·\s*/, ""), 84, 250);
+
+    // Video Viewport
+    drawRoundedRect(ctx, 84, 278, 844, 474, 16, "#0B0E11", "#262D38", 2);
+    const demoVid = document.querySelector(".workout-stage video.demo-video");
+    if (demoVid && demoVid.readyState >= 2 && demoVid.videoWidth > 0 && demoVid.videoHeight > 0) {
+      const vw = demoVid.videoWidth;
+      const vh = demoVid.videoHeight;
+      const scale = Math.min(844 / vw, 474 / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      const dx = 84 + (844 - dw) / 2;
+      const dy = 278 + (474 - dh) / 2;
+      ctx.save();
+      if (p.phase && p.phase !== "work") ctx.globalAlpha = 0.52;
+      ctx.drawImage(demoVid, dx, dy, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#6B7280";
+      ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Demonstração em vídeo", 506, 520);
+      ctx.textAlign = "left";
+    }
+
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 18px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("TÉCNICA", 84, 792);
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "400 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    const howto = EXERCISE_HOWTO[ex.animKey] || (ex.cues && ex.cues[0]) || "";
+    drawWrappedCanvasText(ctx, howto, 84, 828, 836, 34, 3);
+
+    // Right card: Live Phase + Timer + Live Cadence Wave Canvas
+    drawRoundedRect(ctx, 984, 130, 880, 808, 24, "#161B22", "#262D38", 2);
+    const phaseTxt = (document.getElementById("cad-phase")?.textContent) || (p.phase || "TREINO").toUpperCase();
+    const isRest = p.phase === "rest";
+    const isPrep = p.phase === "prep";
+    const isSwitch = p.phase === "switch";
+    const pFg = isRest ? "#38BDF8" : (isPrep ? "#F5B73B" : (isSwitch ? "#E8713A" : "#19A974"));
+    const pBg = isRest ? "#143040" : (isPrep ? "#3E2F12" : (isSwitch ? "#402216" : "#14382C"));
+
+    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    const bw = Math.max(170, Math.min(430, ctx.measureText(phaseTxt).width + 44));
+    drawRoundedRect(ctx, 1016, 162, bw, 54, 16, pBg, pFg, 2);
+    ctx.fillStyle = pFg;
+    ctx.textAlign = "left";
+    ctx.fillText(phaseTxt, 1038, 198);
+
+    const setLine = p.mode === "interval"
+      ? `Round ${(p.setIdx || 0) + 1} de ${p.totalSets || 1}`
+      : p.mode === "reps" && p.phase === "work"
+        ? `Série ${(p.setIdx || 0) + 1}/${p.totalSets || 1} · Rep ${Math.min(CadenceEngine.repCount || 0, p.repsVal || 10)}/${p.repsVal || 10} · ${(CadenceEngine.speed || 1).toFixed(1)}x`
+        : `Série ${(p.setIdx || 0) + 1} de ${p.totalSets || 1}${p.side === "left" ? " · Lado Esquerdo" : (p.side === "right" ? " · Lado Direito" : "")}`;
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "600 25px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(setLine, 1018, 266);
+
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 100px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(formatTime(p.remainingSec || 0), 1832, 258);
+
+    // Live Cadence Canvas
+    drawRoundedRect(ctx, 1016, 376, 816, 404, 18, "#FAFAF8", "#262D38", 2);
+    const cadCanvas = document.getElementById("cadence-canvas");
+    if (cadCanvas && cadCanvas.width > 0 && cadCanvas.height > 0) {
+      ctx.drawImage(cadCanvas, 1016, 376, 816, 404);
+    }
+
+    // Live Cue Box
+    drawRoundedRect(ctx, 1016, 814, 816, 92, 14, "#101419", "#262D38", 1.5);
+    drawRoundedRect(ctx, 1016, 814, 8, 92, 4, pFg);
+    const cueTxt = (document.getElementById("cad-cue")?.textContent) || "Siga o ritmo na onda";
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "left";
+    drawWrappedCanvasText(ctx, cueTxt, 1044, 856, 768, 32, 2);
+
+    // Footer + live progress
+    const nextEx = day.exercises[(APP.activeExIdx || 0) + 1];
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(
+      nextEx ? `A SEGUIR: ${nextEx.name} (${nextEx.sets}× ${nextEx.targetLabel})` : "ÚLTIMO EXERCÍCIO DO TREINO!",
+      56, 990
+    );
+    drawRoundedRect(ctx, 56, 1014, 1808, 16, 8, "#1E242D");
+    const progPct = calcOptimisticWorkoutProgress();
+    const fillW = Math.max(12, Math.round(1808 * Math.max(0, Math.min(1, progPct / 100))));
+    drawRoundedRect(ctx, 56, 1014, fillW, 16, 8, "#19A974");
+    ctx.restore();
+    return;
+  }
+
+  // 4. Browsing Tabs Live Mirror (Treino Home / Corpo / Progresso / Guia)
+  drawRoundedRect(ctx, 56, 134, W - 112, H - 190, 28, "#161B22", "#262D38", 2);
+  ctx.textAlign = "left";
+  if (APP.activeTab === "progresso") {
+    const rank = getRankInfo(APP.state.xp);
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("PROGRESSO E OFENSIVA", 104, 210);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 54px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${APP.state.streak} dias seguidos · ${APP.state.xp} XP`, 104, 288);
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "600 30px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`Patente: ${rank.current.name} · ${APP.state.history.length} sessões registradas · ${APP.state.totalKcal} kcal`, 104, 354);
+  } else if (APP.activeTab === "corpo") {
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("CORPO E MEDIDAS", 104, 210);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 50px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`${(APP.state.profile.heightCm / 100).toFixed(2).replace(".", ",")} m · ${APP.state.profile.weightKg} kg`, 104, 286);
+    ctx.fillStyle = "#A8B0BC";
+    ctx.font = "600 28px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Postura, circunferências e recuperação muscular", 104, 348);
+  } else if (APP.activeTab === "guia") {
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 26px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("GUIA CIENTÍFICO", 104, 210);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 44px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText("Protocolo, DOMS, proteína e progressão de carga", 104, 286);
+  } else {
+    ctx.fillStyle = "#19A974";
+    ctx.font = "800 24px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(`DIA SELECIONADO · ${day.estMin} MIN · ${day.exercises.length} EXERCÍCIOS`, 104, 206);
+    ctx.fillStyle = "#F4F6F8";
+    ctx.font = "800 46px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillText(day.title, 104, 270);
+    day.exercises.slice(0, 7).forEach((item, idx) => {
+      const done = isExerciseDone(item);
+      const ry = 328 + idx * 82;
+      drawRoundedRect(ctx, 104, ry, W - 208, 68, 14, "#101419", done ? "#19A974" : "#262D38", 1.5);
+      ctx.fillStyle = done ? "#19A974" : "#F4F6F8";
+      ctx.font = "700 26px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(`${idx + 1}. ${item.name}`, 132, ry + 43);
+      ctx.fillStyle = "#A8B0BC";
+      ctx.textAlign = "right";
+      ctx.fillText(`${item.sets}× ${item.targetLabel}`, W - 132, ry + 43);
+      ctx.textAlign = "left";
+    });
+  }
+  ctx.restore();
+}
+
+const LIVE_MIRROR_PRESETS = {
+  low:      { w: 960,  h: 540,  fps: 10, bps: 400000,  label: "540p Leve (10 fps)" },
+  balanced: { w: 1280, h: 720,  fps: 12, bps: 650000,  label: "720p Estável (12 fps)" },
+  high:     { w: 1920, h: 1080, fps: 15, bps: 1100000, label: "1080p Alto (15 fps)" }
+};
+
+const LiveMirrorEngine = {
+  active: false,
+  tvConnected: false,
+  presetKey: "balanced",
+  muteLocal: true,
+  mode: "hls",
+  canvas: null,
+  ctx: null,
+  drawTimerId: null,
+  watchdogId: null,
+  stream: null,
+  recorder: null,
+  mimeType: "",
+  muxer: null,
+  publisher: null,
+  lastChunkTs: 0,
+  ready: false,
+  bytesSent: 0,
+  segmentsReady: 0,
+  tvFetches: 0,
+  errors: 0,
+  stateLabel: "",
+
+  pickFormat() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return { mode: "none", mimeType: "" };
+    }
+    const mp4Candidates = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.4d401f,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4"
+    ];
+    for (const m of mp4Candidates) {
+      if (MediaRecorder.isTypeSupported(m)) return { mode: "hls", mimeType: m };
+    }
+    const webmCandidates = [
+      "video/webm;codecs=vp8,opus",
+      "video/webm;codecs=vp9,opus",
+      "video/webm"
+    ];
+    for (const m of webmCandidates) {
+      if (MediaRecorder.isTypeSupported(m)) return { mode: "webm", mimeType: m };
+    }
+    return { mode: "none", mimeType: "" };
+  },
+
+  getStreamUrl() {
+    return this.publisher ? this.publisher.playlistUrl : "";
+  },
+
+  updateUi() {
+    const pill = document.getElementById("live-mirror-pill");
+    const pillTxt = document.getElementById("live-mirror-pill-txt");
+    if (pill) pill.classList.toggle("open", Boolean(this.active));
+    if (pillTxt && this.active) {
+      const kb = Math.round((this.bytesSent || 0) / 1024);
+      const pInfo = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
+      const shortRes = pInfo.w === 1920 ? "1080p" : (pInfo.w === 1280 ? "720p" : "540p");
+      pillTxt.textContent = this.tvConnected
+        ? `TV AO VIVO · ${shortRes} · ${kb} KB`
+        : `${this.ready ? "AO VIVO PRONTO" : "PREPARANDO"} · ${shortRes} · ${kb} KB`;
+    }
+    const tel = document.getElementById("live-mirror-telemetry");
+    if (tel && this.active) {
+      const kb = (this.bytesSent / 1024).toFixed(0);
+      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras pela TV${this.errors ? ` · ${this.errors} reconexões` : ""}`;
+    }
+    applyCastUi();
+  },
+
+  start() {
+    if (this.active) return;
+    if (APP.cast && APP.cast.connected) stopBrowserCast();
+
+    const fmt = this.pickFormat();
+    if (fmt.mode === "none") {
+      APP.cast.statusMsg = "Este navegador não suporta MediaRecorder para transmissão ao vivo.";
+      if (APP.activeSheet === "cast") renderCastSheet();
+      return;
+    }
+
+    const preset = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
+    if (!this.canvas) {
+      this.canvas = document.createElement("canvas");
+      this.ctx = this.canvas.getContext("2d", { alpha: false });
+    }
+    this.canvas.width = preset.w;
+    this.canvas.height = preset.h;
+    renderLiveMirrorFrame(this.canvas, this.ctx);
+
+    const vStream = this.canvas.captureStream(preset.fps);
+    const aStream = SoundEngine.getMirrorAudioStream();
+    SoundEngine.setLocalMute(this.muteLocal);
+
+    const tracks = [...vStream.getVideoTracks()];
+    if (aStream) tracks.push(...aStream.getAudioTracks());
+    this.stream = new MediaStream(tracks);
+
+    this.active = true;
+    this.tvConnected = false;
+    this.mode = fmt.mode;
+    this.mimeType = fmt.mimeType;
+    this.ready = false;
+    this.bytesSent = 0;
+    this.segmentsReady = 0;
+    this.tvFetches = 0;
+    this.errors = 0;
+    this.lastChunkTs = Date.now();
+    this.stateLabel = "Gerando 1º bloco (3s)…";
+
+    const onStats = (s) => {
+      const becameReady = !this.ready && s.ready;
+      this.bytesSent = s.bytesSent;
+      this.segmentsReady = s.segmentsReady;
+      this.tvFetches = s.tvFetches;
+      this.errors = s.errors;
+      this.stateLabel = s.stateLabel;
+      this.ready = s.ready;
+      this.updateUi();
+      if (becameReady && APP.activeSheet === "cast") renderCastSheet();
+    };
+
+    if (this.mode === "hls") {
+      this.publisher = new PpngHlsPublisher({ onStats });
+      this.muxer = new Mp4HlsMuxer({
+        targetSegSec: 2.8,
+        onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
+        onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
+      });
+      this.publisher.start();
+    } else {
+      this.publisher = new PpngWebmPublisher({ mimeType: this.mimeType, onStats });
+      this.muxer = null;
+      this.publisher.start();
+    }
+
+    this._startRecorder(preset.bps);
+    const intervalMs = Math.max(50, Math.round(1000 / preset.fps));
+    this.drawTimerId = setInterval(() => {
+      if (this.active && this.ctx) renderLiveMirrorFrame(this.canvas, this.ctx);
+    }, intervalMs);
+
+    this.watchdogId = setInterval(() => {
+      if (!this.active) return;
+      if (Date.now() - this.lastChunkTs > 12000) {
+        this.lastChunkTs = Date.now();
+        this.errors++;
+        this.stateLabel = "Recuperando captura…";
+        this._restartRecorder(preset.bps);
+      }
+    }, 3000);
+
+    acquireCastWakeLock();
+    this.updateUi();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  },
+
+  _startRecorder(bps) {
+    try {
+      const rec = new MediaRecorder(this.stream, {
+        mimeType: this.mimeType,
+        videoBitsPerSecond: bps,
+        audioBitsPerSecond: 64000
+      });
+      rec.ondataavailable = async (ev) => {
+        if (!this.active || !ev.data || ev.data.size === 0) return;
+        this.lastChunkTs = Date.now();
+        try {
+          const buf = await ev.data.arrayBuffer();
+          if (!this.active) return;
+          const u8 = new Uint8Array(buf);
+          if (this.mode === "hls" && this.muxer) {
+            this.muxer.push(u8);
+          } else if (this.publisher && typeof this.publisher.pushChunk === "function") {
+            this.publisher.pushChunk(u8);
+          }
+        } catch (e) {}
+      };
+      rec.onerror = () => {
+        if (!this.active) return;
+        this.errors++;
+        this._restartRecorder(bps);
+      };
+      rec.start(500);
+      this.recorder = rec;
+    } catch (e) {
+      this.errors++;
+      this.stateLabel = "Erro ao iniciar captura";
+      this.stop();
+    }
+  },
+
+  _restartRecorder(bps) {
+    if (this.recorder) {
+      try { if (this.recorder.state !== "inactive") this.recorder.stop(); } catch (e) {}
+      this.recorder = null;
+    }
+    if (this.active && this.stream) this._startRecorder(bps);
+  },
+
+  stop() {
+    this.active = false;
+    this.tvConnected = false;
+    this.ready = false;
+    clearInterval(this.drawTimerId);
+    clearInterval(this.watchdogId);
+    this.drawTimerId = null;
+    this.watchdogId = null;
+
+    if (this.recorder) {
+      try { if (this.recorder.state !== "inactive") this.recorder.stop(); } catch (e) {}
+      this.recorder = null;
+    }
+    if (this.stream) {
+      try { this.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      this.stream = null;
+    }
+    if (this.publisher) {
+      this.publisher.stop();
+      this.publisher = null;
+    }
+    this.muxer = null;
+    SoundEngine.stopMirrorAudio();
+
+    const lv = document.getElementById("tv-live-video");
+    if (lv) {
+      try { lv.pause(); lv.removeAttribute("src"); } catch (e) {}
+    }
+    if (!APP.cast.connected && !APP.cast.tvMode) releaseCastWakeLock();
+    this.updateUi();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  }
+};
+
+function getTvLiveVideoEl() {
+  return typeof document !== "undefined" ? document.getElementById("tv-live-video") : null;
+}
+
+function bindLiveVideoRemoteEvents() {
+  const lv = getTvLiveVideoEl();
+  if (!lv || lv.dataset.boundLive) return;
+  lv.dataset.boundLive = "1";
+  if (lv.remote && typeof lv.remote.addEventListener === "function") {
+    lv.remote.addEventListener("connect", () => {
+      LiveMirrorEngine.tvConnected = true;
+      LiveMirrorEngine.updateUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+    });
+    lv.remote.addEventListener("disconnect", () => {
+      LiveMirrorEngine.tvConnected = false;
+      LiveMirrorEngine.updateUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+    });
+  }
+}
+
+function startLiveMirror() {
+  SoundEngine.playUiTap();
+  LiveMirrorEngine.start();
+}
+
+function stopLiveMirror() {
+  SoundEngine.playUiTap();
+  LiveMirrorEngine.stop();
+}
+
+function setLiveMirrorPreset(val) {
+  if (LIVE_MIRROR_PRESETS[val]) LiveMirrorEngine.presetKey = val;
+}
+
+function toggleLiveMirrorLocalMute(checked) {
+  LiveMirrorEngine.muteLocal = Boolean(checked);
+  if (LiveMirrorEngine.active) SoundEngine.setLocalMute(LiveMirrorEngine.muteLocal);
+}
+
+function castLiveMirrorToTv() {
+  bindLiveVideoRemoteEvents();
+  const url = LiveMirrorEngine.getStreamUrl();
+  const lv = getTvLiveVideoEl();
+  if (!LiveMirrorEngine.active || !url) {
+    APP.cast.statusMsg = "Inicie primeiro o espelhamento ao vivo (ppng.io) abaixo.";
+    renderCastSheet();
+    return;
+  }
+  if (!LiveMirrorEngine.ready) {
+    APP.cast.statusMsg = "Aguardando os primeiros 3 segundos do bloco inicial… tente novamente em instantes.";
+    renderCastSheet();
+    return;
+  }
+  if (!lv) return;
+  if (lv.getAttribute("src") !== url) {
+    lv.src = url;
+    if (typeof lv.load === "function") { try { lv.load(); } catch (e) {} }
+  }
+  if (lv.remote && typeof lv.remote.prompt === "function") {
+    lv.remote.prompt()
+      .then(() => {
+        if (lv.remote.state === "connected") {
+          LiveMirrorEngine.tvConnected = true;
+          LiveMirrorEngine.updateUi();
+          lv.play().catch(() => {});
+          if (APP.activeSheet === "cast") renderCastSheet();
+        }
+      })
+      .catch((err) => {
+        const name = err && err.name ? err.name : "";
+        if (name === "AbortError" || name === "NotAllowedError") return;
+        APP.cast.statusMsg = `Remote Playback (${name || "indisponível"}) para stream ao vivo. Use "Abrir no Web Video Caster" ou copie o link abaixo.`;
+        renderCastSheet();
+      });
+    return;
+  }
+  if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
+    try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
+  }
+  APP.cast.statusMsg = "Remote Playback indisponível neste navegador. Envie pelo Web Video Caster ou copie o link ao vivo.";
+  renderCastSheet();
+}
+
+async function copyLiveMirrorUrl() {
+  SoundEngine.playUiTap();
+  const url = LiveMirrorEngine.getStreamUrl();
+  if (!url) return;
+  let copied = false;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch (e) {}
+  APP.cast.statusMsg = copied ? "Link ao vivo copiado: " + url : "Link ao vivo: " + url;
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
 function renderCastSheet() {
   const body = document.getElementById("sheet-body");
   if (!body) return;
@@ -5037,19 +6378,22 @@ function renderCastSheet() {
   const hasRemoteApi = Boolean(video && ((video.remote && typeof video.remote.prompt === "function") || typeof video.webkitShowPlaybackTargetPicker === "function"));
   const connected = Boolean(APP.cast && APP.cast.connected);
   const tvActive = Boolean(APP.cast && APP.cast.tvMode);
+  const live = LiveMirrorEngine;
+  const liveUrl = live.getStreamUrl();
+  const liveWvcUrl = liveUrl ? `wvc-x-callback://open?url=${encodeURIComponent(liveUrl)}&secure_uri=true` : "#";
 
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px;">
       <div>
-        <div class="t-muted">Remote Playback 1080p · ${day.short}</div>
-        <h2>Transmitir treino na TV</h2>
+        <div class="t-muted">TV & Chromecast · ${day.short}</div>
+        <h2>Transmitir na TV</h2>
       </div>
       <button class="icon-btn" onclick="closeSheet()" aria-label="Fechar">${ICONS.close}</button>
     </div>
 
     ${connected ? `
       <div class="callout-note" style="margin-bottom:12px;">
-        <strong>Transmitindo na TV:</strong> ${day.title} sincronizado com o controle remoto no celular.
+        <strong>Transmitindo 1080p:</strong> ${day.title} sincronizado com o controle remoto no celular.
       </div>
     ` : APP.cast.statusMsg ? `
       <div class="callout-note" style="margin-bottom:12px;border-left-color:var(--warn);">
@@ -5057,26 +6401,76 @@ function renderCastSheet() {
       </div>
     ` : ""}
 
-    <div class="stack-8" style="margin-bottom:14px;">
-      ${connected ? `
-        <button class="btn btn-primary btn-block" onclick="handleCastButtonClick({forcePrompt:true})">Trocar dispositivo da TV</button>
-        <button class="btn btn-block" onclick="stopBrowserCast()">Voltar só para o celular</button>
-      ` : `
-        <button class="btn btn-primary btn-block" onclick="handleCastButtonClick({forcePrompt:true})">
-          ${ICONS.cast}
-          <span>${hasRemoteApi ? "Escolher TV (Remote Playback)" : "Tentar Remote Playback"}</span>
+    <div class="stack-12" style="margin-bottom:14px;">
+      <!-- MODO 1: 1080p PRÉ-RENDERIZADO -->
+      <div class="cast-mode-card">
+        <div class="row-between">
+          <strong style="font-size:14px;">Modo 1 · Treino 1080p (Recomendado)</strong>
+          <span class="tag">Zero delay</span>
+        </div>
+        <p class="t-muted" style="font-size:12px;">Vídeo completo do dia em 1080p com bips, onda e check-in automático ao terminar.</p>
+        ${connected ? `
+          <button class="btn btn-primary btn-block" onclick="castPrerenderedDayVideo({forcePrompt:true})">Trocar dispositivo da TV</button>
+          <button class="btn btn-block" onclick="stopBrowserCast()">Voltar só para o celular</button>
+        ` : `
+          <button class="btn btn-primary btn-block" onclick="castPrerenderedDayVideo({forcePrompt:true})">
+            ${ICONS.cast}
+            <span>${hasRemoteApi ? "Transmitir 1080p (Remote Playback)" : "Tentar Remote Playback"}</span>
+          </button>
+        `}
+        <button class="btn btn-block" onclick="openTvVideoPreview()">
+          ${ICONS.play}
+          <span>Abrir player 1080p (com botão Cast nativo)</span>
         </button>
-      `}
+        <a class="btn btn-block" href="${wvcUrl}" style="text-decoration:none;">
+          ${ICONS.external}
+          <span>Abrir 1080p no Web Video Caster</span>
+        </a>
+      </div>
 
-      <button class="btn btn-block" onclick="openTvVideoPreview()">
-        ${ICONS.play}
-        <span>Abrir player 1080p (com botão Cast nativo)</span>
-      </button>
+      <!-- MODO 2: ESPELHAMENTO AO VIVO VIA PPNG.IO -->
+      <div class="cast-mode-card ${live.active ? 'is-live' : ''}">
+        <div class="row-between">
+          <strong style="font-size:14px;">Modo 2 · Espelhar Site Ao Vivo (ppng.io)</strong>
+          <span class="tag">${live.active ? (live.mode === "hls" ? "HLS Ao Vivo" : "WebM Ao Vivo") : "Experimental"}</span>
+        </div>
+        <p class="t-muted" style="font-size:12px;">Transmite em tempo real a tela do treino (vídeo, onda, timer, abas e som) direto do celular via ppng.io.</p>
 
-      <a class="btn btn-block" href="${wvcUrl}" style="text-decoration:none;">
-        ${ICONS.external}
-        <span>Abrir no Web Video Caster</span>
-      </a>
+        <div class="grid-2" style="gap:8px;">
+          <select id="live-mirror-preset" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
+            ${Object.entries(LIVE_MIRROR_PRESETS).map(([k, v]) => `
+              <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
+            `).join("")}
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
+            <span>Silenciar celular</span>
+          </label>
+        </div>
+
+        ${live.active ? `
+          <div class="cast-telemetry" id="live-mirror-telemetry">
+            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> · <strong>${live.tvFetches}</strong> leituras pela TV
+          </div>
+          <button class="btn btn-primary btn-block" onclick="castLiveMirrorToTv()">
+            ${ICONS.cast}
+            <span>${live.ready ? "2. Enviar transmissão ao vivo para TV" : "Aguardando 1º bloco (3s)…"}</span>
+          </button>
+          <a class="btn btn-block" href="${liveWvcUrl}" style="text-decoration:none;">
+            ${ICONS.external}
+            <span>Enviar ao vivo pelo Web Video Caster</span>
+          </a>
+          <div class="row-between" style="gap:8px;">
+            <button class="btn btn-sm" style="flex:1;" onclick="copyLiveMirrorUrl()">Copiar link ao vivo</button>
+            <button class="btn btn-sm" style="flex:1;color:var(--danger);border-color:var(--danger);" onclick="stopLiveMirror()">Parar transmissão</button>
+          </div>
+        ` : `
+          <button class="btn btn-muscle btn-block" onclick="startLiveMirror()">
+            ${ICONS.play}
+            <span>1. Iniciar espelhamento ao vivo (ppng.io)</span>
+          </button>
+        `}
+      </div>
 
       <button class="btn ${tvActive ? 'btn-muscle' : ''} btn-block" onclick="toggleTvMode()">
         ${tvActive ? "Sair do Modo Tela Ligada" : "Manter Tela Ligada (Modo TV)"}
@@ -5085,10 +6479,6 @@ function renderCastSheet() {
       <div style="text-align:center;">
         <button class="link-quiet" onclick="copyAppUrlForTv()">Copiar link do MP4 1080p</button>
       </div>
-    </div>
-
-    <div class="callout-note">
-      <strong>Sincronização completa:</strong> ao conectar na TV via Remote Playback, o vídeo 1080p reproduz com áudio e onda de cadência na TV enquanto o celular vira controle remoto e abre o check-in (RIR e dor) automaticamente ao terminar.
     </div>
   `;
 }
@@ -6247,7 +7637,7 @@ function renderTreinoTab() {
         <button class="icon-btn" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
         <button class="icon-btn" onclick="toggleMute()" aria-label="Som">${APP.state.muted ? ICONS.soundOff : ICONS.soundOn}</button>
         <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
-        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="handleCastButtonClick()" title="Transmitir na TV (1080p)" aria-label="Transmitir treino na TV">${ICONS.cast}</button>
+        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode || (typeof LiveMirrorEngine !== 'undefined' && LiveMirrorEngine.active)) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="openCastSheet()" title="Transmitir na TV (1080p ou Ao Vivo)" aria-label="Transmitir treino na TV">${ICONS.cast}</button>
       </div>
     </div>
 
