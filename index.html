@@ -5254,8 +5254,132 @@ function readU32(u8, off) {
   return ((u8[off] << 24) >>> 0) + (u8[off + 1] << 16) + (u8[off + 2] << 8) + u8[off + 3];
 }
 
+function writeU32(u8, off, val) {
+  const v = val >>> 0;
+  u8[off] = (v >>> 24) & 255;
+  u8[off + 1] = (v >>> 16) & 255;
+  u8[off + 2] = (v >>> 8) & 255;
+  u8[off + 3] = v & 255;
+}
+
+function writeU64FromNumber(u8, off, val) {
+  const hi = Math.floor(val / 4294967296) >>> 0;
+  const lo = (val % 4294967296) >>> 0;
+  writeU32(u8, off, hi);
+  writeU32(u8, off + 4, lo);
+}
+
 function readType4(u8, off) {
   return String.fromCharCode(u8[off], u8[off + 1], u8[off + 2], u8[off + 3]);
+}
+
+function patchMp4InitDuration(initBytes, targetSec = 7200) {
+  if (!initBytes || !initBytes.byteLength) return initBytes;
+  try {
+    const { boxes } = parseIsoBoxes(initBytes, 0, initBytes.byteLength);
+    if (!boxes.length) return initBytes;
+    const outParts = [];
+    for (const box of boxes) {
+      if (box.type !== "moov") {
+        outParts.push(box.bytes);
+        continue;
+      }
+      const moov = new Uint8Array(box.bytes);
+      const moovKids = parseIsoBoxes(moov, 8, moov.byteLength).boxes;
+      let mvhdTimescale = 1000;
+      for (const k of moovKids) {
+        if (k.type === "mvhd" && k.bytes.byteLength >= 32) {
+          const ver = moov[k.start + 8];
+          if (ver === 0) {
+            mvhdTimescale = readU32(moov, k.start + 20) || 1000;
+            writeU32(moov, k.start + 24, Math.min(0xfffffffe, Math.round(targetSec * mvhdTimescale)));
+          } else if (ver === 1 && k.bytes.byteLength >= 44) {
+            mvhdTimescale = readU32(moov, k.start + 28) || 1000;
+            writeU64FromNumber(moov, k.start + 32, Math.round(targetSec * mvhdTimescale));
+          }
+        }
+      }
+      let sawMvex = false;
+      const newMoovKids = [];
+      for (const k of moovKids) {
+        const kb = new Uint8Array(moov.subarray(k.start, k.end));
+        if (k.type === "trak") {
+          const trakKids = parseIsoBoxes(kb, 8, kb.byteLength).boxes;
+          for (const tk of trakKids) {
+            if (tk.type === "tkhd" && tk.bytes.byteLength >= 32) {
+              const ver = kb[tk.start + 8];
+              if (ver === 0) {
+                writeU32(kb, tk.start + 28, Math.min(0xfffffffe, Math.round(targetSec * mvhdTimescale)));
+              } else if (ver === 1 && tk.bytes.byteLength >= 44) {
+                writeU64FromNumber(kb, tk.start + 36, Math.round(targetSec * mvhdTimescale));
+              }
+            } else if (tk.type === "mdia") {
+              const mdiaKids = parseIsoBoxes(kb, tk.start + 8, tk.end).boxes;
+              for (const mk of mdiaKids) {
+                if (mk.type === "mdhd" && mk.bytes.byteLength >= 32) {
+                  const ver = kb[mk.start + 8];
+                  if (ver === 0) {
+                    const ts = readU32(kb, mk.start + 20) || 1000;
+                    writeU32(kb, mk.start + 24, Math.min(0xfffffffe, Math.round(targetSec * ts)));
+                  } else if (ver === 1 && mk.bytes.byteLength >= 44) {
+                    const ts = readU32(kb, mk.start + 28) || 1000;
+                    writeU64FromNumber(kb, mk.start + 32, Math.round(targetSec * ts));
+                  }
+                }
+              }
+            }
+          }
+          newMoovKids.push(kb);
+        } else if (k.type === "mvex") {
+          sawMvex = true;
+          const mvexKids = parseIsoBoxes(kb, 8, kb.byteLength).boxes.filter(x => x.type !== "mehd");
+          const mehd = new Uint8Array(16);
+          writeU32(mehd, 0, 16);
+          mehd[4] = 109; mehd[5] = 101; mehd[6] = 104; mehd[7] = 100; // "mehd"
+          writeU32(mehd, 8, 0); // v0
+          writeU32(mehd, 12, Math.min(0xfffffffe, Math.round(targetSec * mvhdTimescale)));
+          const mvexTotal = 8 + mehd.byteLength + mvexKids.reduce((acc, x) => acc + x.bytes.byteLength, 0);
+          const mvex = new Uint8Array(mvexTotal);
+          writeU32(mvex, 0, mvexTotal);
+          mvex[4] = 109; mvex[5] = 118; mvex[6] = 101; mvex[7] = 120; // "mvex"
+          mvex.set(mehd, 8);
+          let off = 8 + mehd.byteLength;
+          for (const x of mvexKids) {
+            mvex.set(x.bytes, off);
+            off += x.bytes.byteLength;
+          }
+          newMoovKids.push(mvex);
+        } else {
+          newMoovKids.push(kb);
+        }
+      }
+      if (!sawMvex) {
+        const mehd = new Uint8Array(16);
+        writeU32(mehd, 0, 16);
+        mehd[4] = 109; mehd[5] = 101; mehd[6] = 104; mehd[7] = 100;
+        writeU32(mehd, 8, 0);
+        writeU32(mehd, 12, Math.min(0xfffffffe, Math.round(targetSec * mvhdTimescale)));
+        const mvex = new Uint8Array(24);
+        writeU32(mvex, 0, 24);
+        mvex[4] = 109; mvex[5] = 118; mvex[6] = 101; mvex[7] = 120;
+        mvex.set(mehd, 8);
+        newMoovKids.push(mvex);
+      }
+      const moovTotal = 8 + newMoovKids.reduce((acc, x) => acc + x.byteLength, 0);
+      const outMoov = new Uint8Array(moovTotal);
+      writeU32(outMoov, 0, moovTotal);
+      outMoov[4] = 109; outMoov[5] = 111; outMoov[6] = 111; outMoov[7] = 118; // "moov"
+      let off = 8;
+      for (const x of newMoovKids) {
+        outMoov.set(x, off);
+        off += x.byteLength;
+      }
+      outParts.push(outMoov);
+    }
+    return concatUint8(outParts);
+  } catch (e) {
+    return initBytes;
+  }
 }
 
 function parseIsoBoxes(u8, start = 0, end = u8.byteLength) {
@@ -5781,7 +5905,7 @@ class PpngLiveMp4Publisher {
 
   setInit(bytes) {
     if (!this.active) return;
-    this.initBytes = bytes;
+    this.initBytes = patchMp4InitDuration(bytes, 7200);
     if (this.firstSegBytes && !this._loopRunning) {
       this.stateLabel = "Pronto para TV (MP4)";
       this._emitStats();
@@ -6501,9 +6625,7 @@ const LiveMirrorEngine = {
     const tel = document.getElementById("live-mirror-telemetry");
     if (tel && this.active) {
       const kb = (this.bytesSent / 1024).toFixed(0);
-      const playerStatus = this.videoMetaReady
-        ? "Player pronto"
-        : (this.videoError ? `Erro player (${this.videoError})` : "Preparando player…");
+      const playerStatus = getLivePlayerStatusLabel(this);
       const errHtml = this.lastError ? ` · <span style="color:var(--danger);">${this.lastError}</span>` : "";
       tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${errHtml}`;
     }
@@ -6791,6 +6913,18 @@ function toggleLiveMirrorLocalMute(checked) {
   if (LiveMirrorEngine.active) SoundEngine.setLocalMute(LiveMirrorEngine.muteLocal);
 }
 
+function getLivePlayerStatusLabel(live) {
+  if (live && live.videoMetaReady) {
+    const lv = getTvLiveVideoEl();
+    const d = lv ? lv.duration : NaN;
+    if (d === Infinity) return "Player pronto (ao vivo)";
+    if (Number.isFinite(d) && d > 0) return `Player pronto (${Math.round(d)}s)`;
+    return "Player pronto";
+  }
+  if (live && live.videoError) return `Erro player (${live.videoError})`;
+  return "Preparando player…";
+}
+
 function castLiveMirrorToTv() {
   bindLiveVideoRemoteEvents();
   const url = LiveMirrorEngine.getStreamUrl();
@@ -6824,6 +6958,9 @@ function castLiveMirrorToTv() {
       })
       .catch((err) => {
         const name = err && err.name ? err.name : "";
+        const msg = err && err.message ? err.message : "";
+        const durVal = lv.duration === Infinity ? "Inf" : (Number.isFinite(lv.duration) ? `${Math.round(lv.duration)}s` : "NaN");
+        const diag = `${name || "indisponível"}${msg ? ": " + msg : ""}, dur=${durVal}, rs=${lv.readyState}`;
         if (name === "AbortError") {
           LiveMirrorEngine.lastCastMsg = "";
           if (APP.activeSheet === "cast") renderCastSheet();
@@ -6831,16 +6968,16 @@ function castLiveMirrorToTv() {
         }
         if (name === "NotSupportedError") {
           LiveMirrorEngine.lastCastMsg = LiveMirrorEngine.mode === "hls"
-            ? "Remote Playback (NotSupportedError) no formato HLS (.m3u8). Tente o formato 'MP4 Direto (Remote Playback)', toque em 'Abrir player ao vivo' ou use o Web Video Caster."
-            : `Remote Playback (NotSupportedError) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente 'Abrir player ao vivo' (botão Cast nativo) ou envie pelo Web Video Caster.`;
+            ? `Remote Playback (${diag}) no formato HLS (.m3u8). Tente 'MP4 Direto (Remote Playback)', toque em 'Abrir player ao vivo' ou use o Web Video Caster.`
+            : `Remote Playback (${diag}) neste aparelho (${LiveMirrorEngine.videoError || "readyState=" + lv.readyState}). Tente 'Abrir player ao vivo' (botão Cast nativo) ou envie pelo Web Video Caster.`;
         } else if (name === "NotFoundError") {
-          LiveMirrorEngine.lastCastMsg = "Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (NotFoundError). Você também pode tocar em 'Abrir player ao vivo' ou usar o Web Video Caster.";
+          LiveMirrorEngine.lastCastMsg = `Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi (${diag}). Você também pode tocar em 'Abrir player ao vivo' ou usar o Web Video Caster.`;
         } else if (name === "NotAllowedError") {
-          LiveMirrorEngine.lastCastMsg = "Remote Playback bloqueado pelo navegador (NotAllowedError). Toque novamente ou use 'Abrir player ao vivo' com o botão Cast nativo.";
+          LiveMirrorEngine.lastCastMsg = `Remote Playback bloqueado (${diag}). Se o player ainda estava preparando, aguarde aparecer 'Player pronto' ou use 'Abrir player ao vivo' com o botão Cast nativo.`;
         } else if (name === "InvalidStateError") {
-          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (InvalidStateError, readyState=${lv.readyState}). Aguarde 2 segundos ou toque em 'Abrir player ao vivo'.`;
+          LiveMirrorEngine.lastCastMsg = `Player ainda carregando metadados (${diag}). Aguarde 2 segundos ou toque em 'Abrir player ao vivo'.`;
         } else {
-          LiveMirrorEngine.lastCastMsg = `Remote Playback (${name || "indisponível"}) para stream ao vivo. Toque em 'Abrir player ao vivo' ou envie pelo Web Video Caster.`;
+          LiveMirrorEngine.lastCastMsg = `Remote Playback (${diag}) para stream ao vivo. Toque em 'Abrir player ao vivo' ou envie pelo Web Video Caster.`;
         }
         renderCastSheet();
       });
@@ -6881,9 +7018,7 @@ function renderCastSheet() {
   const live = LiveMirrorEngine;
   const liveUrl = live.getStreamUrl();
   const liveWvcUrl = liveUrl ? `wvc-x-callback://open?url=${encodeURIComponent(liveUrl)}&secure_uri=true` : "#";
-  const playerStatus = live.videoMetaReady
-    ? "Player pronto"
-    : (live.videoError ? `Erro player (${live.videoError})` : "Preparando player…");
+  const playerStatus = getLivePlayerStatusLabel(live);
   const modeTag = live.active
     ? (live.mode === "mp4" ? "MP4 Ao Vivo" : (live.mode === "hls" ? "HLS Ao Vivo" : "WebM Ao Vivo"))
     : "Experimental";
