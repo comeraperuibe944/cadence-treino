@@ -6391,7 +6391,7 @@ const DomCanvasPainter = {
         this.dirty = false;
         this.refreshUiCanvas();
       }
-    }, 220);
+    }, 100);
   },
 
   stop() {
@@ -6924,6 +6924,10 @@ const LiveMirrorEngine = {
   prearmUrl: "",
   _prearmCtrl: null,
   _rearmTimer: null,
+  _pendingPrearmSid: "",
+  _playedOnceAfterConnect: false,
+  _autoPlayUntilTs: 0,
+  _autoPlayWatchdogId: null,
   presetKey: "balanced",
   protocol: "mp4",
   muteLocal: true,
@@ -6979,6 +6983,17 @@ const LiveMirrorEngine = {
 
   getStreamUrl() {
     return this.publisher ? this.publisher.playlistUrl : (this.prearmUrl || "");
+  },
+
+  startPendingPrearm() {
+    const sid = this._pendingPrearmSid;
+    if (!sid || this.active) return false;
+    this._pendingPrearmSid = "";
+    if (this.prearmed && this.prearmSessionId === sid && this.prearmPostDone) {
+      this.start({ sessionId: sid, skipProbe: true });
+      return true;
+    }
+    return false;
   },
 
   updateUi() {
@@ -7097,6 +7112,11 @@ const LiveMirrorEngine = {
     this.prearmPostDone = false;
     this.prearmSessionId = "";
     this.prearmUrl = "";
+    this._pendingPrearmSid = "";
+    this._playedOnceAfterConnect = false;
+    this._autoPlayUntilTs = 0;
+    clearInterval(this._autoPlayWatchdogId);
+    this._autoPlayWatchdogId = null;
     this.protocol = "mp4";
 
     const preset = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
@@ -7167,7 +7187,7 @@ const LiveMirrorEngine = {
         onStats
       });
       this.muxer = new Mp4HlsMuxer({
-        targetSegSec: 0.45,
+        targetSegSec: 0,
         onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
         onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
       });
@@ -7233,7 +7253,7 @@ const LiveMirrorEngine = {
         this.errors++;
         this._restartRecorder(bps);
       };
-      rec.start(250);
+      rec.start(100);
       this.recorder = rec;
     } catch (e) {
       this.errors++;
@@ -7265,6 +7285,11 @@ const LiveMirrorEngine = {
     this.prearmPostDone = false;
     this.prearmSessionId = "";
     this.prearmUrl = "";
+    this._pendingPrearmSid = "";
+    this._playedOnceAfterConnect = false;
+    this._autoPlayUntilTs = 0;
+    clearInterval(this._autoPlayWatchdogId);
+    this._autoPlayWatchdogId = null;
     this.active = false;
     this.tvConnected = false;
     this.ready = false;
@@ -7361,6 +7386,48 @@ function nudgeLiveRemoteAvailability(lv) {
   }
 }
 
+function unlockLiveVideoPlayback(lv) {
+  if (!lv) return;
+  try {
+    lv.muted = false;
+    const p = lv.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+    lv.pause();
+  } catch (e) {}
+}
+
+function startLiveAutoPlayWatchdog(lv) {
+  if (!lv) return;
+  LiveMirrorEngine._autoPlayUntilTs = Date.now() + 5000;
+  try {
+    lv.muted = false;
+    const p = lv.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (e) {}
+  clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+  LiveMirrorEngine._autoPlayWatchdogId = setInterval(() => {
+    if (
+      !LiveMirrorEngine.active ||
+      LiveMirrorEngine._playedOnceAfterConnect ||
+      Date.now() >= LiveMirrorEngine._autoPlayUntilTs
+    ) {
+      clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+      LiveMirrorEngine._autoPlayWatchdogId = null;
+      return;
+    }
+    if (lv.paused) {
+      try {
+        const p = lv.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    } else if (!lv.ended && lv.readyState >= 2) {
+      LiveMirrorEngine._playedOnceAfterConnect = true;
+      clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+      LiveMirrorEngine._autoPlayWatchdogId = null;
+    }
+  }, 300);
+}
+
 function bindLiveVideoRemoteEvents() {
   const lv = getTvLiveVideoEl();
   if (!lv || lv.dataset.boundLive) return;
@@ -7391,6 +7458,24 @@ function bindLiveVideoRemoteEvents() {
   };
   lv.addEventListener("loadedmetadata", markReady);
   lv.addEventListener("canplay", markReady);
+  lv.addEventListener("playing", () => {
+    LiveMirrorEngine._playedOnceAfterConnect = true;
+    clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+    LiveMirrorEngine._autoPlayWatchdogId = null;
+  });
+  lv.addEventListener("pause", () => {
+    if (
+      LiveMirrorEngine.active &&
+      LiveMirrorEngine.tvConnected &&
+      !LiveMirrorEngine._playedOnceAfterConnect &&
+      Date.now() < LiveMirrorEngine._autoPlayUntilTs
+    ) {
+      try {
+        const p = lv.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    }
+  });
   lv.addEventListener("error", () => {
     const code = lv.error ? lv.error.code : 0;
     LiveMirrorEngine.videoError = code ? `código ${code}` : "erro de formato";
@@ -7399,14 +7484,28 @@ function bindLiveVideoRemoteEvents() {
   });
 
   if (lv.remote && typeof lv.remote.addEventListener === "function") {
+    lv.remote.addEventListener("connecting", () => {
+      LiveMirrorEngine.startPendingPrearm();
+      try {
+        lv.muted = false;
+        const p = lv.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) {}
+    });
     lv.remote.addEventListener("connect", () => {
+      LiveMirrorEngine.startPendingPrearm();
       LiveMirrorEngine.tvConnected = true;
       LiveMirrorEngine.lastCastMsg = "";
-      lv.play().catch(() => {});
+      LiveMirrorEngine._playedOnceAfterConnect = false;
+      startLiveAutoPlayWatchdog(lv);
       if (APP.activeSheet === "cast") closeSheet();
       LiveMirrorEngine.updateUi();
     });
     lv.remote.addEventListener("disconnect", () => {
+      clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+      LiveMirrorEngine._autoPlayWatchdogId = null;
+      LiveMirrorEngine._playedOnceAfterConnect = false;
+      LiveMirrorEngine._autoPlayUntilTs = 0;
       LiveMirrorEngine.tvConnected = false;
       LiveMirrorEngine.updateUi();
       if (APP.activeSheet === "cast") renderCastSheet();
@@ -7415,9 +7514,13 @@ function bindLiveVideoRemoteEvents() {
   lv.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
     LiveMirrorEngine.tvConnected = Boolean(lv.webkitCurrentPlaybackTargetIsWireless);
     if (LiveMirrorEngine.tvConnected) {
-      lv.play().catch(() => {});
+      LiveMirrorEngine.startPendingPrearm();
+      LiveMirrorEngine._playedOnceAfterConnect = false;
+      startLiveAutoPlayWatchdog(lv);
       if (APP.activeSheet === "cast") closeSheet();
     } else if (APP.activeSheet === "cast") {
+      clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
+      LiveMirrorEngine._autoPlayWatchdogId = null;
       renderCastSheet();
     }
     LiveMirrorEngine.updateUi();
@@ -7483,24 +7586,26 @@ function handleInstantLiveCastClick(opts = {}) {
     lv &&
     lv.readyState >= 1
   ) {
-    const sid = LiveMirrorEngine.prearmSessionId;
-    LiveMirrorEngine.start({ sessionId: sid, skipProbe: true });
+    LiveMirrorEngine._pendingPrearmSid = LiveMirrorEngine.prearmSessionId;
     if (lv.remote && typeof lv.remote.prompt === "function") {
+      unlockLiveVideoPlayback(lv);
       lv.remote.prompt()
         .then(() => {
+          LiveMirrorEngine.startPendingPrearm();
+          startLiveAutoPlayWatchdog(lv);
           if (lv.remote.state === "connected") {
             LiveMirrorEngine.tvConnected = true;
             LiveMirrorEngine.lastCastMsg = "";
-            lv.play().catch(() => {});
             if (APP.activeSheet === "cast") closeSheet();
             LiveMirrorEngine.updateUi();
           }
         })
         .catch((err) => {
+          LiveMirrorEngine._pendingPrearmSid = "";
           const name = err && err.name ? err.name : "";
           const msg = err && err.message ? err.message : "";
           if (name === "AbortError") {
-            if (!LiveMirrorEngine.tvConnected) {
+            if (LiveMirrorEngine.active && !LiveMirrorEngine.tvConnected) {
               LiveMirrorEngine.stop();
             }
             return;
@@ -7520,6 +7625,8 @@ function handleInstantLiveCastClick(opts = {}) {
       return;
     }
     if (typeof lv.webkitShowPlaybackTargetPicker === "function") {
+      LiveMirrorEngine.startPendingPrearm();
+      unlockLiveVideoPlayback(lv);
       try { lv.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
     }
     openCastSheet();
@@ -7559,12 +7666,13 @@ function castLiveMirrorToTv() {
     lv.src = url;
   }
   if (lv.remote && typeof lv.remote.prompt === "function") {
+    unlockLiveVideoPlayback(lv);
     lv.remote.prompt()
       .then(() => {
+        startLiveAutoPlayWatchdog(lv);
         if (lv.remote.state === "connected") {
           LiveMirrorEngine.tvConnected = true;
           LiveMirrorEngine.lastCastMsg = "";
-          lv.play().catch(() => {});
           if (APP.activeSheet === "cast") closeSheet();
           LiveMirrorEngine.updateUi();
         }
