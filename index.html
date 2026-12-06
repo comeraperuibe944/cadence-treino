@@ -6572,6 +6572,7 @@ const LiveMirrorEngine = {
   videoMetaReady: false,
   videoError: "",
   tvAvailable: null,
+  _watchAvailId: null,
   bytesSent: 0,
   segmentsReady: 0,
   tvFetches: 0,
@@ -6668,6 +6669,7 @@ const LiveMirrorEngine = {
     this.videoMetaReady = false;
     this.videoError = "";
     this.tvAvailable = null;
+    this._watchAvailId = null;
     this.bytesSent = 0;
     this.segmentsReady = 0;
     this.tvFetches = 0;
@@ -6814,11 +6816,18 @@ const LiveMirrorEngine = {
     }
     const lv = document.getElementById("tv-live-video");
     if (lv) {
+      if (lv.remote && typeof lv.remote.cancelWatchAvailability === "function" && this._watchAvailId != null) {
+        try { lv.remote.cancelWatchAvailability(this._watchAvailId).catch(() => {}); } catch (e) {}
+      }
+      this._watchAvailId = null;
+      delete lv.dataset.watchAvail;
       try {
         lv.pause();
         lv.removeAttribute("src");
         if (typeof lv.load === "function") lv.load();
       } catch (e) {}
+    } else {
+      this._watchAvailId = null;
     }
     if (!APP.cast.connected && !APP.cast.tvMode) releaseCastWakeLock();
     this.updateUi();
@@ -6830,14 +6839,58 @@ function getTvLiveVideoEl() {
   return typeof document !== "undefined" ? document.getElementById("tv-live-video") : null;
 }
 
+function nudgeLiveRemoteAvailability(lv) {
+  if (!lv || !LiveMirrorEngine.active) return;
+  if (lv.remote && typeof lv.remote.cancelWatchAvailability === "function" && LiveMirrorEngine._watchAvailId != null) {
+    try { lv.remote.cancelWatchAvailability(LiveMirrorEngine._watchAvailId).catch(() => {}); } catch (e) {}
+    LiveMirrorEngine._watchAvailId = null;
+  }
+  // Chromium bug workaround (web_media_player_impl.cc + remote_playback.cc):
+  // OnMetadata calls OnMetadataChanged/DidMediaMetadataChange while HTMLMediaElement::duration_ is still NaN.
+  // Toggling disableRemotePlayback & muted after loadedmetadata forces UpdateAvailabilityUrlsAndStartListening()
+  // to re-run while lv.duration === 7200 (> 15s), populating availability_urls_ for remote.prompt().
+  try {
+    lv.disableRemotePlayback = true;
+    lv.disableRemotePlayback = false;
+  } catch (e) {}
+  try {
+    const prevMuted = lv.muted;
+    lv.muted = !prevMuted;
+    lv.muted = prevMuted;
+  } catch (e) {}
+  if (lv.remote && typeof lv.remote.watchAvailability === "function") {
+    lv.dataset.watchAvail = "1";
+    lv.remote.watchAvailability((avail) => {
+      LiveMirrorEngine.tvAvailable = avail;
+      LiveMirrorEngine.updateUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+    }).then((id) => {
+      if (LiveMirrorEngine.active) LiveMirrorEngine._watchAvailId = id;
+    }).catch(() => {});
+  }
+}
+
 function bindLiveVideoRemoteEvents() {
   const lv = getTvLiveVideoEl();
   if (!lv || lv.dataset.boundLive) return;
   lv.dataset.boundLive = "1";
 
   const markReady = () => {
+    const wasReady = LiveMirrorEngine.videoMetaReady;
     LiveMirrorEngine.videoMetaReady = true;
     LiveMirrorEngine.videoError = "";
+    if (!wasReady && LiveMirrorEngine.active) {
+      nudgeLiveRemoteAvailability(lv);
+      setTimeout(() => {
+        if (LiveMirrorEngine.active && lv.readyState >= 1 && LiveMirrorEngine.tvAvailable !== true) {
+          try {
+            const m = lv.muted;
+            lv.muted = !m;
+            lv.muted = m;
+          } catch (e) {}
+        }
+      }, 250);
+    }
     LiveMirrorEngine.updateUi();
     if (APP.activeSheet === "cast") renderCastSheet();
   };
@@ -6878,13 +6931,8 @@ function armLiveVideoElement(url) {
   lv.preload = "metadata";
   if (lv.getAttribute("src") !== url) {
     lv.src = url;
-  }
-  if (lv.remote && typeof lv.remote.watchAvailability === "function" && !lv.dataset.watchAvail) {
-    lv.dataset.watchAvail = "1";
-    lv.remote.watchAvailability((avail) => {
-      LiveMirrorEngine.tvAvailable = avail;
-      LiveMirrorEngine.updateUi();
-    }).catch(() => {});
+  } else if (lv.readyState >= 1) {
+    nudgeLiveRemoteAvailability(lv);
   }
 }
 
@@ -6917,9 +6965,9 @@ function getLivePlayerStatusLabel(live) {
   if (live && live.videoMetaReady) {
     const lv = getTvLiveVideoEl();
     const d = lv ? lv.duration : NaN;
-    if (d === Infinity) return "Player pronto (ao vivo)";
-    if (Number.isFinite(d) && d > 0) return `Player pronto (${Math.round(d)}s)`;
-    return "Player pronto";
+    const durStr = d === Infinity ? "ao vivo" : (Number.isFinite(d) && d > 0 ? `${Math.round(d)}s` : "");
+    const tvStr = live.tvAvailable === true ? "TV: sim" : (live.tvAvailable === false ? "TV: não" : "TV: …");
+    return durStr ? `Player pronto (${durStr} · ${tvStr})` : `Player pronto (${tvStr})`;
   }
   if (live && live.videoError) return `Erro player (${live.videoError})`;
   return "Preparando player…";
@@ -6960,7 +7008,7 @@ function castLiveMirrorToTv() {
         const name = err && err.name ? err.name : "";
         const msg = err && err.message ? err.message : "";
         const durVal = lv.duration === Infinity ? "Inf" : (Number.isFinite(lv.duration) ? `${Math.round(lv.duration)}s` : "NaN");
-        const diag = `${name || "indisponível"}${msg ? ": " + msg : ""}, dur=${durVal}, rs=${lv.readyState}`;
+        const diag = `${name || "indisponível"}${msg ? ": " + msg : ""}, dur=${durVal}, rs=${lv.readyState}, avail=${LiveMirrorEngine.tvAvailable}`;
         if (name === "AbortError") {
           LiveMirrorEngine.lastCastMsg = "";
           if (APP.activeSheet === "cast") renderCastSheet();
