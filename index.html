@@ -493,11 +493,13 @@
     display: block;
     background: #141619;
   }
-  .media-tile img.gif-img {
+  .media-tile img.gif-img,
+  .media-tile video.gif-video {
     width: 100%;
     height: 100%;
     object-fit: contain;
     display: block;
+    background: #FFFFFF;
   }
   .media-tile iframe {
     width: 100%;
@@ -2626,161 +2628,198 @@ const ACHIEVEMENTS = [
    --------------------------------------------------------------------- */
 const EXERCISE_MEDIA = {
   band_pull_apart: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/06/Band-pull-apart.gif",
+    gif: "./models/band_pull_apart.png",
+    thumb: "./models/band_pull_apart.png",
+    modelVideo: "./models/band_pull_apart.mp4",
     ytId: "HB6lizshOGI",
     ytTitle: "Mini Band Pull-Aparts",
     source: "Modelo 3D · FitnessProgramer"
   },
   pullup: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/lats/pull-up.gif",
+    gif: "./models/pullup.png",
+    thumb: "./models/pullup.png",
+    modelVideo: "./models/pullup.mp4",
     ytId: "EkpJkHpJXmM",
     ytTitle: "Negative Pull-Up",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   chinup: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/lats/chin-up.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/lats/chin-up.thumb.webp",
+    gif: "./models/chinup.png",
+    thumb: "./models/chinup.png",
+    modelVideo: "./models/chinup.mp4",
     ytId: "W-oTih8kHMA",
     ytTitle: "Negative Chin-Up",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   pushup: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/pectorals/push-up.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/pectorals/push-up.thumb.webp",
+    gif: "./models/pushup.png",
+    thumb: "./models/pushup.png",
+    modelVideo: "./models/pushup.mp4",
     ytId: "_YrJc-kTYA0",
     ytTitle: "How to do Perfect Push Ups",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   decline_pushup: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/pectorals/decline-push-up.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/pectorals/decline-push-up.thumb.webp",
+    gif: "./models/decline_pushup.png",
+    thumb: "./models/decline_pushup.png",
+    modelVideo: "./models/decline_pushup.mp4",
     ytId: "dcV-ATSeryA",
     ytTitle: "Decline Push-Ups Proper Form",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   band_row: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/upper-back/bodyweight-standing-row-with-towel.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/upper-back/bodyweight-standing-row-with-towel.thumb.webp",
+    gif: "./models/band_row.png",
+    thumb: "./models/band_row.png",
+    modelVideo: "./models/band_row.mp4",
     ytId: "laxlC3wq6sU",
     ytTitle: "Doorway Towel Row",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   lateral_raise: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/06/Pike-Push-up.gif",
+    gif: "./models/lateral_raise.png",
+    thumb: "./models/lateral_raise.png",
+    modelVideo: "./models/lateral_raise.mp4",
     ytId: "XckEEwa1BPI",
     ytTitle: "How to do a Pike Push-Up",
     source: "Modelo 3D · FitnessProgramer"
   },
   face_pull: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/06/Band-pull-apart.gif",
+    gif: "./models/band_pull_apart.png",
+    thumb: "./models/band_pull_apart.png",
+    modelVideo: "./models/band_pull_apart.mp4",
     ytId: "uneB1xzRpP0",
     ytTitle: "Mini Band Shoulder External Rotation",
     source: "Modelo 3D · FitnessProgramer"
   },
   band_curl: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/biceps/band-concentration-curl.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/biceps/band-concentration-curl.thumb.webp",
+    gif: "./models/band_curl.png",
+    thumb: "./models/band_curl.png",
+    modelVideo: "./models/band_curl.mp4",
     ytId: "iWKyHPK1kd8",
     ytTitle: "Mini Band Bicep Curl",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   triceps_pushdown: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/Diamond-Push-up.gif",
+    gif: "./models/triceps_pushdown.png",
+    thumb: "./models/triceps_pushdown.png",
+    modelVideo: "./models/triceps_pushdown.mp4",
     ytId: "XtU2VQVuLYs",
     ytTitle: "Diamond Push Up",
     source: "Modelo 3D · FitnessProgramer"
   },
   hip_flexor_stretch: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/Kneeling-Hip-Flexor-Stretch-1.png",
+    gif: "./models/hip_flexor_stretch.png",
+    thumb: "./models/hip_flexor_stretch.png",
     ytId: "ktgtEWGhFd8",
     ytTitle: "Kneeling Hip Flexor Stretch Proper Form",
     source: "Modelo 3D · FitnessProgramer"
   },
   squat: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/05/Bodyweight-Squat.gif",
+    gif: "./models/squat.png",
+    thumb: "./models/squat.png",
+    modelVideo: "./models/squat.mp4",
     ytId: "nUj_3qRJVvw",
     ytTitle: "How To Mini Band Squat",
     source: "Modelo 3D · FitnessProgramer"
   },
   glute_bridge: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2022/02/Banded-Glute-Bridge.gif",
+    gif: "./models/glute_bridge.png",
+    thumb: "./models/glute_bridge.png",
+    modelVideo: "./models/glute_bridge.mp4",
     ytId: "vSnZeWs0k40",
     ytTitle: "Glute Bridge with Mini Band",
     source: "Modelo 3D · FitnessProgramer"
   },
   dead_bug: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/abs/dead-bug.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/abs/dead-bug.thumb.webp",
+    gif: "./models/dead_bug.png",
+    thumb: "./models/dead_bug.png",
+    modelVideo: "./models/dead_bug.mp4",
     ytId: "DqLL45uk2Tk",
     ytTitle: "Dead Bugs Proper Form",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   rdl: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/05/Bodyweight-Single-Leg-Deadlift.gif",
+    gif: "./models/rdl.png",
+    thumb: "./models/rdl.png",
+    modelVideo: "./models/rdl.mp4",
     ytId: "X28U6NKcaWc",
     ytTitle: "Bodyweight Single Leg Deadlift",
     source: "Modelo 3D · FitnessProgramer"
   },
   jump_rope: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/cardio/jump-rope.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/cardio/jump-rope.thumb.webp",
+    gif: "./models/jump_rope.png",
+    thumb: "./models/jump_rope.png",
+    modelVideo: "./models/jump_rope.mp4",
     ytId: "u3zgHI8QnqE",
     ytTitle: "How To Jump Rope The Right Way",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   chest_door_stretch: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2022/12/Cooldown-Exercises-one-arm-chest-stretch.gif",
+    gif: "./models/chest_door_stretch.png",
+    thumb: "./models/chest_door_stretch.png",
+    modelVideo: "./models/chest_door_stretch.mp4",
     ytId: "B9uY01NoqBg",
     ytTitle: "Doorway Chest Stretch",
     source: "Modelo 3D · FitnessProgramer"
   },
   chin_tuck: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/06/Chin-Tuck.gif",
+    gif: "./models/chin_tuck.png",
+    thumb: "./models/chin_tuck.png",
+    modelVideo: "./models/chin_tuck.mp4",
     ytId: "gIBoxQ6AlS0",
     ytTitle: "How To Do Chin Tucks Correctly",
     source: "Modelo 3D · FitnessProgramer"
   },
   dead_hang: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/dead-hang.png",
+    gif: "./models/dead_hang.png",
+    thumb: "./models/dead_hang.png",
     ytId: "dOCQjaasbGs",
     ytTitle: "How To Dead Hang Correctly",
     source: "Modelo 3D · FitnessProgramer"
   },
   rkc_plank: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/plank.gif",
+    gif: "./models/rkc_plank.png",
+    thumb: "./models/rkc_plank.png",
     ytId: "9uX34tkHUto",
     ytTitle: "RKC Plank Proper Form",
     source: "Modelo 3D · FitnessProgramer"
   },
   bulgarian_split: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/quads/split-squats.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/quads/split-squats.thumb.webp",
+    gif: "./models/bulgarian_split.png",
+    thumb: "./models/bulgarian_split.png",
+    modelVideo: "./models/bulgarian_split.mp4",
     ytId: "or1frhkjBDc",
     ytTitle: "Bulgarian Split Squat Setup & Form",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   hanging_knee_raise: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/abs/hanging-leg-hip-raise.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/abs/hanging-leg-hip-raise.thumb.webp",
+    gif: "./models/hanging_knee_raise.png",
+    thumb: "./models/hanging_knee_raise.png",
+    modelVideo: "./models/hanging_knee_raise.mp4",
     ytId: "l7OroezzX9k",
     ytTitle: "Hanging Knee Raise Proper Form",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   calf_raise: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/calves/standing-calf-raise-on-a-staircase.gif",
-    thumb: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/calves/standing-calf-raise-on-a-staircase.thumb.webp",
+    gif: "./models/calf_raise.png",
+    thumb: "./models/calf_raise.png",
+    modelVideo: "./models/calf_raise.mp4",
     ytId: "Bfl5du8ehao",
     ytTitle: "Single Leg Standing Calf Raise",
     source: "Modelo 3D · ExerciseGymGifsDB"
   },
   wall_angels: {
-    gif: "https://fitnessprogramer.com/wp-content/uploads/2021/02/wall-slide.gif",
+    gif: "./models/wall_angels.png",
+    thumb: "./models/wall_angels.png",
+    modelVideo: "./models/wall_angels.mp4",
     ytId: "BdEXk-wHyfE",
     ytTitle: "Wall Angels Exercise",
     source: "Modelo 3D · FitnessProgramer"
   },
   scapular_pull: {
-    gif: "https://raw.githubusercontent.com/JahelCuadrado/ExerciseGymGifsDB/main/traps/scapular-pull-up.gif",
+    gif: "./models/scapular_pull.png",
+    thumb: "./models/scapular_pull.png",
+    modelVideo: "./models/scapular_pull.mp4",
     ytId: "9M8ylnbriB0",
     ytTitle: "Simple Scap Pull-Up Tutorial",
     source: "Modelo 3D · ExerciseGymGifsDB"
@@ -2844,7 +2883,7 @@ function getEmbeddedVideoUrl(animKey) {
 function ensureEmbeddedVideosPlaying(root) {
   const container = root || document;
   if (!container || typeof container.querySelectorAll !== "function") return;
-  container.querySelectorAll("video.demo-video").forEach(v => {
+  container.querySelectorAll("video.demo-video, video.gif-video").forEach(v => {
     v.muted = true;
     v.defaultMuted = true;
     v.loop = true;
@@ -3603,6 +3642,13 @@ function cadenceCycleSpeed() {
   CadenceEngine.updateHudDom();
 }
 
+function renderModelTileMedia(m) {
+  if (m.modelVideo) {
+    return `<video class="gif-video" src="${m.modelVideo}" poster="${m.thumb || m.gif}" autoplay muted loop playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-label="${m.ytTitle}"></video>`;
+  }
+  return `<img class="gif-img" src="${m.gif}" alt="${m.ytTitle}" onerror="handleMediaImgError(this, '${m.ytId}')">`;
+}
+
 function renderWorkoutStage(ex) {
   const m = EXERCISE_MEDIA[ex.animKey] || EXERCISE_MEDIA.band_pull_apart;
   const ytWatch = `https://www.youtube.com/watch?v=${m.ytId}`;
@@ -3622,7 +3668,7 @@ function renderWorkoutStage(ex) {
   return `<div class="workout-stage">
     ${videoTile}
     <div class="media-tile model-tile">
-      <img class="gif-img" src="${m.gif}" alt="${m.ytTitle}" referrerpolicy="no-referrer" onerror="handleMediaImgError(this, '${m.ytId}')">
+      ${renderModelTileMedia(m)}
     </div>
     <div class="media-tile cadence-tile">
       <div class="cad-hud">
@@ -3661,7 +3707,7 @@ function renderDualMedia(animKey) {
   return `<div class="dual-media-grid">
     ${videoTile}
     <div class="media-tile model-tile">
-      <img class="gif-img" src="${m.gif}" alt="${m.ytTitle}" referrerpolicy="no-referrer" onerror="handleMediaImgError(this, '${m.ytId}')">
+      ${renderModelTileMedia(m)}
     </div>
   </div>`;
 }
@@ -6334,6 +6380,7 @@ const DomCanvasPainter = {
     document.addEventListener("input", mark, true);
     document.addEventListener("change", mark, true);
     document.addEventListener("click", mark, true);
+    document.addEventListener("load", mark, true);
     document.addEventListener("pointerdown", onPointerDown, true);
 
     this.refreshUiCanvas();
@@ -6361,6 +6408,7 @@ const DomCanvasPainter = {
       document.removeEventListener("input", this._handlers.mark, true);
       document.removeEventListener("change", this._handlers.mark, true);
       document.removeEventListener("click", this._handlers.mark, true);
+      document.removeEventListener("load", this._handlers.mark, true);
       document.removeEventListener("pointerdown", this._handlers.onPointerDown, true);
       this._handlers = null;
     }
@@ -6603,11 +6651,23 @@ const DomCanvasPainter = {
 
     if (tag === "IMG") {
       if (this._isOriginCleanImg(el)) {
+        const pT = (parseFloat(cs.paddingTop) || 0) * scale;
+        const pR = (parseFloat(cs.paddingRight) || 0) * scale;
+        const pB = (parseFloat(cs.paddingBottom) || 0) * scale;
+        const pL = (parseFloat(cs.paddingLeft) || 0) * scale;
         try {
           ctx.save();
           drawRoundedPath(ctx, dx, dy, dw, dh, rad);
           ctx.clip();
-          ctx.drawImage(el, dx, dy, dw, dh);
+          drawObjectFitImage(
+            ctx,
+            el,
+            dx + pL,
+            dy + pT,
+            Math.max(1, dw - pL - pR),
+            Math.max(1, dh - pT - pB),
+            cs.objectFit || "contain"
+          );
           ctx.restore();
         } catch (e) {}
       } else {
@@ -6620,8 +6680,11 @@ const DomCanvasPainter = {
     }
 
     if (tag === "VIDEO") {
+      const vBg = (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)")
+        ? bg
+        : (el.classList.contains("gif-video") ? "#FFFFFF" : "#0E1114");
       drawRoundedPath(ctx, dx, dy, dw, dh, rad);
-      ctx.fillStyle = "#0E1114";
+      ctx.fillStyle = vBg;
       ctx.fill();
       ctx.restore();
       return;
@@ -6718,7 +6781,24 @@ const DomCanvasPainter = {
   }
 };
 
-function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
+function drawObjectFitImage(ctx, img, dx, dy, dw, dh, fit) {
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  if (!iw || !ih || dw <= 0 || dh <= 0) return;
+  const mode = fit || "contain";
+  if (mode === "fill") {
+    try { ctx.drawImage(img, dx, dy, dw, dh); } catch (e) {}
+    return;
+  }
+  const scale = mode === "cover" ? Math.max(dw / iw, dh / ih) : Math.min(dw / iw, dh / ih);
+  const rw = iw * scale;
+  const rh = ih * scale;
+  const rx = dx + (dw - rw) / 2;
+  const ry = dy + (dh - rh) / 2;
+  try { ctx.drawImage(img, rx, ry, rw, rh); } catch (e) {}
+}
+
+function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh, rad) {
   const vw = vid.videoWidth;
   const vh = vid.videoHeight;
   if (!vw || !vh || dw <= 0 || dh <= 0) return;
@@ -6726,8 +6806,12 @@ function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
   try {
     fit = window.getComputedStyle(vid).objectFit || "contain";
   } catch (e) {}
+  ctx.save();
+  drawRoundedPath(ctx, dx, dy, dw, dh, rad || 0);
+  ctx.clip();
   if (fit === "fill") {
     try { ctx.drawImage(vid, dx, dy, dw, dh); } catch (e) {}
+    ctx.restore();
     return;
   }
   const scale = fit === "cover" ? Math.max(dw / vw, dh / vh) : Math.min(dw / vw, dh / vh);
@@ -6735,10 +6819,6 @@ function drawObjectFitVideo(ctx, vid, dx, dy, dw, dh) {
   const rh = vh * scale;
   const rx = dx + (dw - rw) / 2;
   const ry = dy + (dh - rh) / 2;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(dx, dy, dw, dh);
-  ctx.clip();
   try { ctx.drawImage(vid, rx, ry, rw, rh); } catch (e) {}
   ctx.restore();
 }
@@ -6765,10 +6845,10 @@ function renderLiveMirrorFrame(canvas, ctx) {
   const oy = (ch - vh * scale) / 2;
 
   const sheetOpen = typeof document !== "undefined" && Boolean(document.getElementById("sheet-backdrop")?.classList.contains("open"));
-  if (!sheetOpen && typeof document !== "undefined") {
-    const shell = document.getElementById("app-shell");
-    if (shell) {
-      const videos = shell.querySelectorAll("video");
+  if (typeof document !== "undefined") {
+    const mediaRoot = sheetOpen ? document.getElementById("sheet-backdrop") : document.getElementById("app-shell");
+    if (mediaRoot) {
+      const videos = mediaRoot.querySelectorAll("video");
       for (let i = 0; i < videos.length; i++) {
         const v = videos[i];
         if (!v || v.id === "tv-cast-video" || v.id === "tv-live-video") continue;
@@ -6777,10 +6857,14 @@ function renderLiveMirrorFrame(canvas, ctx) {
         if (/^https?:/i.test(vSrc) && typeof window !== "undefined" && !vSrc.startsWith(window.location.origin) && v.crossOrigin !== "anonymous") continue;
         const r = v.getBoundingClientRect();
         if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
-        drawObjectFitVideo(ctx, v, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale);
+        let vRad = 0;
+        try {
+          vRad = (parseFloat(window.getComputedStyle(v.parentElement || v).borderTopLeftRadius) || 0) * scale;
+        } catch (e) {}
+        drawObjectFitVideo(ctx, v, ox + r.left * scale, oy + r.top * scale, r.width * scale, r.height * scale, vRad);
       }
 
-      const canvases = shell.querySelectorAll("canvas");
+      const canvases = mediaRoot.querySelectorAll("canvas");
       for (let i = 0; i < canvases.length; i++) {
         const c = canvases[i];
         if (!c || c === canvas || c.width <= 0 || c.height <= 0) continue;
@@ -8617,7 +8701,7 @@ function renderTreinoTab() {
           const m = EXERCISE_MEDIA[ex.animKey] || EXERCISE_MEDIA.band_pull_apart;
           return `<button class="list-item" onclick="openExerciseSheet('${ex.id}')">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              <img class="ex-thumb" src="${m.thumb || m.gif}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="handleMediaImgError(this, '${m.ytId}')">
+              <img class="ex-thumb" src="${m.thumb || m.gif}" loading="lazy" alt="" onerror="handleMediaImgError(this, '${m.ytId}')">
               <div style="min-width:0;">
                 <div style="font-size:14px;font-weight:600;color:${done ? 'var(--accent)' : 'var(--ink-1)'};">${i + 1}. ${ex.name}</div>
                 <div class="t-muted">${ex.sets} × ${ex.targetLabel}</div>
