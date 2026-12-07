@@ -5647,6 +5647,418 @@ class Mp4HlsMuxer {
   }
 }
 
+class WebCodecsFmp4Muxer {
+  constructor(opts = {}) {
+    this.seq = 1;
+    this.videoTimescale = 90000;
+    this.audioTimescale = opts.audioSampleRate || 48000;
+    this.hasAudio = Boolean(opts.hasAudio);
+    this.videoDtsTicks = 0;
+    this.audioDtsTicks = 0;
+    this.lastVideoPtsUs = -1;
+  }
+
+  static _u16(n) {
+    return new Uint8Array([(n >>> 8) & 255, n & 255]);
+  }
+
+  static _u32(n) {
+    const out = new Uint8Array(4);
+    writeU32(out, 0, n);
+    return out;
+  }
+
+  static _u64(n) {
+    const out = new Uint8Array(8);
+    writeU64FromNumber(out, 0, n);
+    return out;
+  }
+
+  static _str(s) {
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 255;
+    return out;
+  }
+
+  static _box(type, ...parts) {
+    let bodyLen = 0;
+    for (let i = 0; i < parts.length; i++) bodyLen += parts[i].byteLength;
+    const out = new Uint8Array(8 + bodyLen);
+    writeU32(out, 0, out.byteLength);
+    out[4] = type.charCodeAt(0);
+    out[5] = type.charCodeAt(1);
+    out[6] = type.charCodeAt(2);
+    out[7] = type.charCodeAt(3);
+    let off = 8;
+    for (let i = 0; i < parts.length; i++) {
+      out.set(parts[i], off);
+      off += parts[i].byteLength;
+    }
+    return out;
+  }
+
+  static _fullBox(type, ver, flags, ...parts) {
+    const hdr = new Uint8Array([ver & 255, (flags >>> 16) & 255, (flags >>> 8) & 255, flags & 255]);
+    return WebCodecsFmp4Muxer._box(type, hdr, ...parts);
+  }
+
+  static _identityMatrix() {
+    const u = WebCodecsFmp4Muxer._u32;
+    return concatUint8([
+      u(0x00010000), u(0), u(0),
+      u(0), u(0x00010000), u(0),
+      u(0), u(0), u(0x40000000)
+    ]);
+  }
+
+  static _buildAacAsc(sampleRate = 48000, channels = 1) {
+    const freqs = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+    let idx = freqs.indexOf(sampleRate);
+    if (idx < 0) idx = 3;
+    const objType = 2; // AAC-LC
+    return new Uint8Array([
+      ((objType << 3) | (idx >>> 1)) & 255,
+      (((idx & 1) << 7) | ((channels & 15) << 3)) & 255
+    ]);
+  }
+
+  static _buildEsds(ascBytes) {
+    const asc = ascBytes && ascBytes.byteLength ? ascBytes : WebCodecsFmp4Muxer._buildAacAsc(48000, 1);
+    const decSpecInfo = concatUint8([new Uint8Array([0x05, asc.byteLength]), asc]);
+    const decConfig = concatUint8([
+      new Uint8Array([
+        0x04, 13 + decSpecInfo.byteLength,
+        0x40, // Audio ISO/IEC 14496-3 (AAC)
+        0x15, // AudioStream | upstream=0 | reserved=1
+        0x00, 0x00, 0x00, // bufferSizeDB
+        0x00, 0x01, 0xF4, 0x00, // maxBitrate 128k
+        0x00, 0x00, 0xFA, 0x00  // avgBitrate 64k
+      ]),
+      decSpecInfo
+    ]);
+    const slConfig = new Uint8Array([0x06, 0x01, 0x02]);
+    const esDesc = concatUint8([
+      new Uint8Array([0x03, 3 + decConfig.byteLength + slConfig.byteLength, 0x00, 0x02, 0x00]),
+      decConfig,
+      slConfig
+    ]);
+    return WebCodecsFmp4Muxer._fullBox("esds", 0, 0, esDesc);
+  }
+
+  static _buildVideoTrak(width, height, avcCBytes) {
+    const u16 = WebCodecsFmp4Muxer._u16;
+    const u32 = WebCodecsFmp4Muxer._u32;
+    const str = WebCodecsFmp4Muxer._str;
+    const box = WebCodecsFmp4Muxer._box;
+    const fullBox = WebCodecsFmp4Muxer._fullBox;
+
+    const tkhd = fullBox("tkhd", 0, 3,
+      u32(0), u32(0), u32(1), u32(0), u32(0),
+      new Uint8Array(8), u16(0), u16(0), u16(0), u16(0),
+      WebCodecsFmp4Muxer._identityMatrix(),
+      u32((width << 16) >>> 0), u32((height << 16) >>> 0)
+    );
+    const mdhd = fullBox("mdhd", 0, 0, u32(0), u32(0), u32(90000), u32(0), u16(0x55C4), u16(0));
+    const hdlr = fullBox("hdlr", 0, 0, u32(0), str("vide"), new Uint8Array(12), str("VideoHandler\0"));
+    const vmhd = fullBox("vmhd", 0, 1, u16(0), new Uint8Array(6));
+    const dinf = box("dinf", fullBox("dref", 0, 0, u32(1), fullBox("url ", 0, 1)));
+
+    const avcCBox = (avcCBytes.byteLength >= 8 && readType4(avcCBytes, 4) === "avcC")
+      ? avcCBytes
+      : box("avcC", avcCBytes);
+    const avc1 = box("avc1",
+      new Uint8Array(6), u16(1),
+      new Uint8Array(16),
+      u16(width), u16(height),
+      u32(0x00480000), u32(0x00480000),
+      u32(0), u16(1), new Uint8Array(32),
+      u16(24), u16(0xFFFF),
+      avcCBox
+    );
+    const stbl = box("stbl",
+      fullBox("stsd", 0, 0, u32(1), avc1),
+      fullBox("stts", 0, 0, u32(0)),
+      fullBox("stsc", 0, 0, u32(0)),
+      fullBox("stsz", 0, 0, u32(0), u32(0)),
+      fullBox("stco", 0, 0, u32(0))
+    );
+    return box("trak", tkhd, box("mdia", mdhd, hdlr, box("minf", vmhd, dinf, stbl)));
+  }
+
+  static _buildAudioTrak(sampleRate, channels, ascBytes) {
+    const u16 = WebCodecsFmp4Muxer._u16;
+    const u32 = WebCodecsFmp4Muxer._u32;
+    const str = WebCodecsFmp4Muxer._str;
+    const box = WebCodecsFmp4Muxer._box;
+    const fullBox = WebCodecsFmp4Muxer._fullBox;
+
+    const tkhd = fullBox("tkhd", 0, 3,
+      u32(0), u32(0), u32(2), u32(0), u32(0),
+      new Uint8Array(8), u16(0), u16(0), u16(0x0100), u16(0),
+      WebCodecsFmp4Muxer._identityMatrix(),
+      u32(0), u32(0)
+    );
+    const mdhd = fullBox("mdhd", 0, 0, u32(0), u32(0), u32(sampleRate), u32(0), u16(0x55C4), u16(0));
+    const hdlr = fullBox("hdlr", 0, 0, u32(0), str("soun"), new Uint8Array(12), str("SoundHandler\0"));
+    const smhd = fullBox("smhd", 0, 0, u16(0), u16(0));
+    const dinf = box("dinf", fullBox("dref", 0, 0, u32(1), fullBox("url ", 0, 1)));
+    const mp4a = box("mp4a",
+      new Uint8Array(6), u16(1),
+      new Uint8Array(8),
+      u16(channels), u16(16), u16(0), u16(0),
+      u32((sampleRate << 16) >>> 0),
+      WebCodecsFmp4Muxer._buildEsds(ascBytes)
+    );
+    const stbl = box("stbl",
+      fullBox("stsd", 0, 0, u32(1), mp4a),
+      fullBox("stts", 0, 0, u32(0)),
+      fullBox("stsc", 0, 0, u32(0)),
+      fullBox("stsz", 0, 0, u32(0), u32(0)),
+      fullBox("stco", 0, 0, u32(0))
+    );
+    return box("trak", tkhd, box("mdia", mdhd, hdlr, box("minf", smhd, dinf, stbl)));
+  }
+
+  buildInit({ width, height, avcC, hasAudio, audioSampleRate, audioChannels, audioAsc }) {
+    const u16 = WebCodecsFmp4Muxer._u16;
+    const u32 = WebCodecsFmp4Muxer._u32;
+    const str = WebCodecsFmp4Muxer._str;
+    const box = WebCodecsFmp4Muxer._box;
+    const fullBox = WebCodecsFmp4Muxer._fullBox;
+
+    this.hasAudio = Boolean(hasAudio);
+    if (audioSampleRate) this.audioTimescale = audioSampleRate;
+    const avcCBytes = avcC instanceof Uint8Array ? avcC : new Uint8Array(avcC);
+    const ftyp = box("ftyp", str("iso5"), u32(512), str("iso5"), str("iso6"), str("mp41"));
+
+    const mvhd = fullBox("mvhd", 0, 0,
+      u32(0), u32(0), u32(1000), u32(0),
+      u32(0x00010000), u16(0x0100), new Uint8Array(10),
+      WebCodecsFmp4Muxer._identityMatrix(),
+      new Uint8Array(24),
+      u32(this.hasAudio ? 3 : 2)
+    );
+    const traks = [WebCodecsFmp4Muxer._buildVideoTrak(width, height, avcCBytes)];
+    const trexes = [fullBox("trex", 0, 0, u32(1), u32(1), u32(0), u32(0), u32(0))];
+
+    if (this.hasAudio) {
+      const ch = audioChannels || 1;
+      const ascBytes = audioAsc
+        ? (audioAsc instanceof Uint8Array ? audioAsc : new Uint8Array(audioAsc))
+        : WebCodecsFmp4Muxer._buildAacAsc(this.audioTimescale, ch);
+      traks.push(WebCodecsFmp4Muxer._buildAudioTrak(this.audioTimescale, ch, ascBytes));
+      trexes.push(fullBox("trex", 0, 0, u32(2), u32(1), u32(0), u32(0), u32(0)));
+    }
+    const moov = box("moov", mvhd, ...traks, box("mvex", ...trexes));
+    return concatUint8([ftyp, moov]);
+  }
+
+  buildVideoFragment(dataUint8, ptsUs, durUs, isKey) {
+    const u32 = WebCodecsFmp4Muxer._u32;
+    const u64 = WebCodecsFmp4Muxer._u64;
+    const box = WebCodecsFmp4Muxer._box;
+    const fullBox = WebCodecsFmp4Muxer._fullBox;
+
+    const data = dataUint8 instanceof Uint8Array ? dataUint8 : new Uint8Array(dataUint8);
+    const ptsTicks = Math.max(this.videoDtsTicks, Math.round((ptsUs * this.videoTimescale) / 1000000));
+    const deltaUs = (this.lastVideoPtsUs >= 0 && ptsUs > this.lastVideoPtsUs) ? (ptsUs - this.lastVideoPtsUs) : (durUs || 66667);
+    const durTicks = Math.max(1500, Math.min(90000, Math.round((deltaUs * this.videoTimescale) / 1000000)));
+    const tfdtVal = this.videoDtsTicks === 0 ? ptsTicks : Math.max(this.videoDtsTicks, ptsTicks);
+    this.videoDtsTicks = tfdtVal + durTicks;
+    this.lastVideoPtsUs = ptsUs;
+
+    const mfhd = fullBox("mfhd", 0, 0, u32(this.seq++));
+    const tfhd = fullBox("tfhd", 0, 0x020000, u32(1));
+    const tfdt = fullBox("tfdt", 1, 0, u64(tfdtVal));
+    const sampleFlags = isKey ? 0x02000000 : 0x01010000;
+    const trun = fullBox("trun", 0, 0x000701,
+      u32(1),
+      u32(0), // patched to moof.byteLength + 8 below
+      u32(durTicks),
+      u32(data.byteLength),
+      u32(sampleFlags)
+    );
+    const traf = box("traf", tfhd, tfdt, trun);
+    const moof = box("moof", mfhd, traf);
+    const dataOffPos = 8 + mfhd.byteLength + 8 + tfhd.byteLength + tfdt.byteLength + 16;
+    writeU32(moof, dataOffPos, moof.byteLength + 8);
+
+    const mdat = box("mdat", data);
+    return concatUint8([moof, mdat]);
+  }
+
+  buildAudioFragment(samplesArray, basePtsUs) {
+    if (!samplesArray || !samplesArray.length) return new Uint8Array(0);
+    const u32 = WebCodecsFmp4Muxer._u32;
+    const u64 = WebCodecsFmp4Muxer._u64;
+    const box = WebCodecsFmp4Muxer._box;
+    const fullBox = WebCodecsFmp4Muxer._fullBox;
+
+    const ptsTicks = Math.max(0, Math.round((basePtsUs * this.audioTimescale) / 1000000));
+    const tfdtVal = this.audioDtsTicks === 0 ? ptsTicks : Math.max(this.audioDtsTicks, ptsTicks);
+    let totalDur = 0;
+    const sampleParts = [];
+    const dataParts = [];
+    for (let i = 0; i < samplesArray.length; i++) {
+      const s = samplesArray[i];
+      const dur = Math.max(1, s.durTicks || 1024);
+      totalDur += dur;
+      sampleParts.push(u32(dur), u32(s.data.byteLength));
+      dataParts.push(s.data);
+    }
+    this.audioDtsTicks = tfdtVal + totalDur;
+
+    const mfhd = fullBox("mfhd", 0, 0, u32(this.seq++));
+    const tfhd = fullBox("tfhd", 0, 0x020000, u32(2));
+    const tfdt = fullBox("tfdt", 1, 0, u64(tfdtVal));
+    const trun = fullBox("trun", 0, 0x000301,
+      u32(samplesArray.length),
+      u32(0),
+      ...sampleParts
+    );
+    const traf = box("traf", tfhd, tfdt, trun);
+    const moof = box("moof", mfhd, traf);
+    const dataOffPos = 8 + mfhd.byteLength + 8 + tfhd.byteLength + tfdt.byteLength + 16;
+    writeU32(moof, dataOffPos, moof.byteLength + 8);
+
+    const mdat = box("mdat", ...dataParts);
+    return concatUint8([moof, mdat]);
+  }
+}
+
+function readEbmlVint(u8, off) {
+  if (off >= u8.byteLength) return null;
+  const first = u8[off];
+  if (!first) return null;
+  let len = 1;
+  while (len <= 8 && (first & (0x80 >> (len - 1))) === 0) len++;
+  if (len > 8 || off + len > u8.byteLength) return null;
+  let val = first & ((1 << (8 - len)) - 1);
+  let allOnes = val === ((1 << (8 - len)) - 1);
+  for (let i = 1; i < len; i++) {
+    val = val * 256 + u8[off + i];
+    if (u8[off + i] !== 0xff) allOnes = false;
+  }
+  return { val, len, unknown: allOnes };
+}
+
+function encodeEbmlVint(val, forceLen = 0) {
+  let len = forceLen || 1;
+  if (!forceLen) {
+    while (len < 8 && val >= Math.pow(2, 7 * len) - 1) len++;
+  }
+  const out = new Uint8Array(len);
+  let tmp = val;
+  for (let i = len - 1; i >= 0; i--) {
+    out[i] = tmp & 255;
+    tmp = Math.floor(tmp / 256);
+  }
+  out[0] |= (0x80 >> (len - 1));
+  return out;
+}
+
+function readEbmlIdToken(u8, off) {
+  if (off >= u8.byteLength) return null;
+  const first = u8[off];
+  if (!first) return null;
+  let len = 1;
+  while (len <= 4 && (first & (0x80 >> (len - 1))) === 0) len++;
+  if (len > 4 || off + len > u8.byteLength) return null;
+  return { len };
+}
+
+function patchWebmLiveDateUtc(chunkBytes) {
+  const u8 = chunkBytes instanceof Uint8Array ? chunkBytes : new Uint8Array(chunkBytes);
+  try {
+    // 1. Parse EBML header -> Segment (0x18538067)
+    const ebmlId = readEbmlIdToken(u8, 0);
+    if (!ebmlId) return u8;
+    const ebmlSz = readEbmlVint(u8, ebmlId.len);
+    if (!ebmlSz) return u8;
+    const segOff = ebmlId.len + ebmlSz.len + ebmlSz.val;
+    if (
+      segOff + 4 >= u8.byteLength ||
+      u8[segOff] !== 0x18 || u8[segOff + 1] !== 0x53 || u8[segOff + 2] !== 0x80 || u8[segOff + 3] !== 0x67
+    ) {
+      return u8;
+    }
+    const segSz = readEbmlVint(u8, segOff + 4);
+    if (!segSz) return u8;
+
+    // 2. Walk Segment top-level children cleanly (never match SeekID bytes or Cluster payload)
+    let p = segOff + 4 + segSz.len;
+    const segEnd = segSz.unknown ? u8.byteLength : Math.min(u8.byteLength, p + segSz.val);
+    let infoOff = -1;
+    let infoSz = null;
+    while (p < segEnd) {
+      const cid = readEbmlIdToken(u8, p);
+      if (!cid) break;
+      const csz = readEbmlVint(u8, p + cid.len);
+      if (!csz) break;
+      if (cid.len === 4 && u8[p] === 0x15 && u8[p + 1] === 0x49 && u8[p + 2] === 0xa9 && u8[p + 3] === 0x66) {
+        infoOff = p;
+        infoSz = csz;
+        break;
+      }
+      if (cid.len === 4 && u8[p] === 0x1f && u8[p + 1] === 0x43 && u8[p + 2] === 0xb6 && u8[p + 3] === 0x75) {
+        break; // Reached Cluster without Info
+      }
+      if (csz.unknown) break;
+      p += cid.len + csz.len + csz.val;
+    }
+    if (infoOff === -1 || !infoSz || infoSz.unknown) return u8;
+
+    // 3. Rebuild Info children stripping Duration (0x4489) and existing DateUTC (0x4461), appending fresh DateUTC
+    const infoBodyStart = infoOff + 4 + infoSz.len;
+    const infoBodyEnd = Math.min(u8.byteLength, infoBodyStart + infoSz.val);
+    const kept = [];
+    let k = infoBodyStart;
+    while (k < infoBodyEnd) {
+      const id = readEbmlIdToken(u8, k);
+      if (!id) break;
+      const sz = readEbmlVint(u8, k + id.len);
+      if (!sz || sz.unknown) break;
+      const end = k + id.len + sz.len + sz.val;
+      const isDur = id.len === 2 && u8[k] === 0x44 && u8[k + 1] === 0x89;
+      const isDate = id.len === 2 && u8[k] === 0x44 && u8[k + 1] === 0x61;
+      if (!isDur && !isDate) kept.push(u8.subarray(k, end));
+      k = end;
+    }
+
+    // Matroska DateUTC epoch = 2001-01-01T00:00:00.000Z (978307200000 ms), nanoseconds signed int64
+    const dateEl = new Uint8Array(11);
+    dateEl[0] = 0x44;
+    dateEl[1] = 0x61;
+    dateEl[2] = 0x88;
+    const deltaMs = Date.now() - 978307200000;
+    if (typeof BigInt === "function") {
+      let ns = BigInt(deltaMs) * 1000000n;
+      const hi = Number((ns >> 32n) & 0xffffffffn);
+      const lo = Number(ns & 0xffffffffn);
+      writeU32(dateEl, 3, hi);
+      writeU32(dateEl, 7, lo);
+    } else {
+      writeU64FromNumber(dateEl, 3, deltaMs * 1000000);
+    }
+    kept.push(dateEl);
+
+    const newBody = concatUint8(kept);
+    const newInfoSzBytes = encodeEbmlVint(newBody.byteLength);
+    const newInfoEl = concatUint8([new Uint8Array([0x15, 0x49, 0xa9, 0x66]), newInfoSzBytes, newBody]);
+    const oldInfoTotal = infoBodyEnd - infoOff;
+    const delta = newInfoEl.byteLength - oldInfoTotal;
+
+    const out = concatUint8([u8.subarray(0, infoOff), newInfoEl, u8.subarray(infoBodyEnd)]);
+    if (!segSz.unknown) {
+      const updatedSegSz = encodeEbmlVint(segSz.val + delta, segSz.len);
+      out.set(updatedSegSz, segOff + 4);
+    }
+    return out;
+  } catch (e) {
+    return u8;
+  }
+}
+
 class PpngHlsPublisher {
   constructor(opts = {}) {
     const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -5905,7 +6317,10 @@ class PpngLiveMp4Publisher {
   constructor(opts = {}) {
     const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
     this.sessionId = opts.sessionId || `cadence-m-${rand}`;
-    this.playlistUrl = opts.url || `https://ppng.io/${this.sessionId}.mp4`;
+    this.ext = opts.ext || "mp4";
+    this.contentType = opts.contentType || (this.ext === "webm" ? "video/webm" : "video/mp4");
+    this.burstFreeBytes = opts.burstFreeBytes || 0;
+    this.playlistUrl = opts.url || `https://ppng.io/${this.sessionId}.${this.ext}`;
     this.streamUrl = this.playlistUrl;
     this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(window) : null);
     this.onStats = opts.onStats || null;
@@ -5918,6 +6333,9 @@ class PpngLiveMp4Publisher {
     this.skipProbe = Boolean(opts.skipProbe);
     this._initEnqueued = false;
     this._pullPending = false;
+    this._firstSegEnqueued = false;
+    this._freeRemaining = 0;
+    this._freeZeroChunk = null;
     this._loopRunning = false;
     this.ctrl = null;
     this.writerCtrl = null;
@@ -5944,6 +6362,9 @@ class PpngLiveMp4Publisher {
     this._loopRunning = false;
     this._initEnqueued = false;
     this._pullPending = false;
+    this._firstSegEnqueued = false;
+    this._freeRemaining = 0;
+    this._freeZeroChunk = null;
     this.stateLabel = "Encerrado";
     if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
     if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
@@ -5953,9 +6374,38 @@ class PpngLiveMp4Publisher {
     this.firstSegBytes = null;
   }
 
+  _enqueueMediaSegment(controller, segBytes) {
+    controller.enqueue(segBytes);
+    this.bytesSent += segBytes.byteLength;
+    this._pullPending = false;
+    if (!this._firstSegEnqueued) {
+      this._firstSegEnqueued = true;
+      if (this.burstFreeBytes > 0 && this.ext === "mp4") {
+        const hdr = new Uint8Array(8);
+        writeU32(hdr, 0, 8 + this.burstFreeBytes);
+        hdr[4] = 102; hdr[5] = 114; hdr[6] = 101; hdr[7] = 101; // "free"
+        controller.enqueue(hdr);
+        this.bytesSent += 8;
+        this._freeRemaining = this.burstFreeBytes;
+      }
+    }
+    this._emitStats();
+  }
+
+  _enqueueNextFreeChunk(controller) {
+    const n = Math.min(65536, this._freeRemaining);
+    if (!this._freeZeroChunk) this._freeZeroChunk = new Uint8Array(65536);
+    const slice = n === 65536 ? this._freeZeroChunk : this._freeZeroChunk.subarray(0, n);
+    controller.enqueue(slice);
+    this.bytesSent += n;
+    this._freeRemaining -= n;
+    this._pullPending = false;
+    this._emitStats();
+  }
+
   setInit(bytes) {
     if (!this.active) return;
-    this.initBytes = this.skipProbe ? bytes : patchMp4InitDuration(bytes, 7200);
+    this.initBytes = (this.skipProbe || this.ext !== "mp4") ? bytes : patchMp4InitDuration(bytes, 7200);
     if (this.skipProbe && this.writerCtrl && this._pullPending && !this._initEnqueued) {
       try {
         this.writerCtrl.enqueue(this.initBytes);
@@ -5967,7 +6417,7 @@ class PpngLiveMp4Publisher {
       return;
     }
     if (!this.skipProbe && this.firstSegBytes && !this._loopRunning) {
-      this.stateLabel = "Pronto para TV (MP4)";
+      this.stateLabel = `Pronto para TV (${this.ext.toUpperCase()})`;
       this._emitStats();
       this._runLoop();
     }
@@ -5983,7 +6433,7 @@ class PpngLiveMp4Publisher {
       this.firstSegBytes = seg.bytes;
       if (!this.skipProbe) {
         if (this.initBytes) {
-          this.stateLabel = "Pronto para TV (MP4)";
+          this.stateLabel = `Pronto para TV (${this.ext.toUpperCase()})`;
           this._emitStats();
           if (!this._loopRunning) this._runLoop();
         }
@@ -5992,16 +6442,13 @@ class PpngLiveMp4Publisher {
     }
 
     if (this.probeServed || this.skipProbe) {
-      if (this.writerCtrl && this._initEnqueued && this._pullPending) {
+      if (this.writerCtrl && this._initEnqueued && this._pullPending && this._freeRemaining <= 0) {
         try {
-          this.writerCtrl.enqueue(seg.bytes);
-          this._pullPending = false;
-          this.bytesSent += seg.bytes.byteLength;
-          this._emitStats();
+          this._enqueueMediaSegment(this.writerCtrl, seg.bytes);
           return;
         } catch (e) {}
       }
-      // Keep only the freshest keyframe-aligned chunk so TV starts right on the live edge
+      // Keep only the freshest chunk so TV stays on the live edge
       this.pendingChunks = [seg.bytes];
     }
     this._emitStats();
@@ -6038,7 +6485,7 @@ class PpngLiveMp4Publisher {
         try {
           const res = await this.fetchImpl(this.playlistUrl, {
             method: "POST",
-            headers: { "Content-Type": "video/mp4" },
+            headers: { "Content-Type": this.contentType },
             body: probeBody,
             signal: ctrl.signal,
             cache: "no-store"
@@ -6075,12 +6522,16 @@ class PpngLiveMp4Publisher {
         this.ctrl = ctrl;
         this._initEnqueued = false;
         this._pullPending = false;
+        this._firstSegEnqueued = false;
+        this._freeRemaining = 0;
         try {
           const self = this;
           const stream = new ReadableStream({
             start(controller) {
               self._initEnqueued = false;
               self._pullPending = false;
+              self._firstSegEnqueued = false;
+              self._freeRemaining = 0;
               self.writerCtrl = controller;
             },
             pull(controller) {
@@ -6096,12 +6547,13 @@ class PpngLiveMp4Publisher {
                 }
                 return;
               }
+              if (self._freeRemaining > 0) {
+                self._enqueueNextFreeChunk(controller);
+                return;
+              }
               if (self.pendingChunks.length > 0) {
                 const c = self.pendingChunks.shift();
-                controller.enqueue(c);
-                self.bytesSent += c.byteLength;
-                self._pullPending = false;
-                self._emitStats();
+                self._enqueueMediaSegment(controller, c);
               } else {
                 self._pullPending = true;
               }
@@ -6110,11 +6562,12 @@ class PpngLiveMp4Publisher {
               self.writerCtrl = null;
               self._initEnqueued = false;
               self._pullPending = false;
+              self._freeRemaining = 0;
             }
           }, { highWaterMark: 0 });
           const res = await this.fetchImpl(this.playlistUrl, {
             method: "POST",
-            headers: { "Content-Type": "video/mp4" },
+            headers: { "Content-Type": this.contentType },
             body: stream,
             duplex: "half",
             signal: ctrl.signal,
@@ -6124,10 +6577,11 @@ class PpngLiveMp4Publisher {
           this.writerCtrl = null;
           this._initEnqueued = false;
           this._pullPending = false;
+          this._freeRemaining = 0;
           if (!this.active) break;
           if (res && res.ok && !text.includes("[ERROR]")) {
             this.tvFetches++;
-            this.stateLabel = "Transmitindo na TV (MP4)";
+            this.stateLabel = `Transmitindo na TV (${this.ext.toUpperCase()})`;
             this.lastError = "";
             backoff = 500;
             this._emitStats();
@@ -6135,7 +6589,7 @@ class PpngLiveMp4Publisher {
             continue;
           }
           this.errors++;
-          this.lastError = `mp4 HTTP ${res ? res.status : 0}${text ? ": " + text.trim().slice(0, 60) : ""}`;
+          this.lastError = `${this.ext} HTTP ${res ? res.status : 0}${text ? ": " + text.trim().slice(0, 60) : ""}`;
         } catch (e) {
           this.writerCtrl = null;
           if (!this.active || (e && e.name === "AbortError")) break;
@@ -6875,6 +7329,33 @@ function renderLiveMirrorFrame(canvas, ctx) {
     }
   }
 
+  // Real-time stopwatch overlay (MM:SS.d) for measuring end-to-end Phone vs TV latency
+  if (LiveMirrorEngine && LiveMirrorEngine.showDelayClock) {
+    const clk = formatLiveDelayClock();
+    const boxW = Math.round(132 * scale);
+    const boxH = Math.round(28 * scale);
+    const bx = Math.max(ox + 6 * scale, ox + vw * scale - boxW - 10 * scale);
+    const by = oy + 8 * scale;
+    ctx.save();
+    drawRoundedPath(ctx, bx, by, boxW, boxH, 8 * scale);
+    ctx.fillStyle = "rgba(20, 22, 25, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = "#157F5C";
+    ctx.lineWidth = Math.max(1.5, 2 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = `700 ${Math.max(12, Math.round(14 * scale))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`DELAY ${clk}`, bx + boxW / 2, by + boxH / 2 + 1);
+    ctx.restore();
+    const pillTxt = typeof document !== "undefined" ? document.getElementById("live-mirror-pill-txt") : null;
+    if (pillTxt && LiveMirrorEngine.active) {
+      const kb = Math.round((LiveMirrorEngine.bytesSent || 0) / 1024);
+      pillTxt.textContent = `DELAY ${clk} · ${kb} KB`;
+    }
+  }
+
   // Subtle touch ripple on phone taps (350ms fade)
   const tap = DomCanvasPainter.lastTap;
   if (tap) {
@@ -6898,6 +7379,16 @@ function renderLiveMirrorFrame(canvas, ctx) {
 }
 
 const LIVE_BOOTSTRAP_MP4_B64 = "AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAABNdtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAG3dAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAB63RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAG3dAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAABkAAAA2AAAAAAAYdtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAACgABGUAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAEybWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAA8nN0YmwAAACmc3RzZAAAAAAAAAABAAAAlmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAABkANgAEgAAABIAAAAAAAAAAEVTGF2YzYyLjExLjEwMCBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAAwYXZjQwFCwBb/4QAYZ0LAFtoGQbbARAAAAwAEAAADAFA8WLqAAQAFaM4CXIAAAAAQcGFzcAAAAAEAAAABAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAG/dHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAgAAAAAAbd0AAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAABW21kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAArEQS7PiAVcQAAAAAAC1oZGxyAAAAAAAAAABzb3VuAAAAAAAAAAAAAAAAU291bmRIYW5kbGVyAAAAAQZtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAMpzdGJsAAAAfnN0c2QAAAAAAAAAAQAAAG5tcDRhAAAAAAAAAAEAAAAAAAAAAAABABAAAAAArEQAAAAAADZlc2RzAAAAAAOAgIAlAAIABICAgBdAFQAAAAAAfQAAAH0ABYCAgAUSCFblAAaAgIABAgAAABRidHJ0AAAAAAAAfQAAAH0AAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAABYbXZleAAAABBtZWhkAAAAAABt3QAAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAACB0cmV4AAAAAAAAAAIAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2Mi4zLjEwMAAAARRtb29mAAAAEG1maGQAAAAAAAAAAQAAAGB0cmFmAAAAHHRmaGQAAgA4AAAAAQAABO4AAAZTAQEAAAAAABR0ZmR0AQAAAAAAAAAAAAAAAAAAKHRydW4AAAMFAAAAAgAAARwCAAAAAAAE7gAABlMAAAQAAAAGBAAAAJx0cmFmAAAAHHRmaGQAAgA4AAAAAgAABAAAAAAVAgAAAAAAABR0ZmR0AQAAAAAAAAAAAAAAAAAAZHRydW4AAAMBAAAACgAADXMAAAQAAAAAFQAABAAAAAAEAAAEAAAAAAQAAAQAAAAABAAABAAAAAAEAAAEAAAAAAQAAAQAAAAABAAABAAAAAAEAAAEAAAAAAQAAAJ0AAAABAAADJhtZGF0AAACRwYF//9D3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0xIGRlYmxvY2s9MDowOjAgYW5hbHlzZT0wOjAgbWU9ZGlhIHN1Ym1lPTAgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MCBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTAgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9MCB0aHJlYWRzPTE4IGxvb2thaGVhZF90aHJlYWRzPTMgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEwIHNjZW5lY3V0PTAgaW50cmFfcmVmcmVzaD0wIHJjPWNyZiBtYnRyZWU9MCBjcmY9MzUuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0wAIAAAAQEZYiEOhGKAAIKHpOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666668AAAYAQZogNr1r619a+tfWvrX1r619a+tfWvrX1r619a+tfWvrX1r619a+tfWvrX1rP5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P5/P43gIATGF2YzYyLjExLjEwMAACMEAOARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAAbm1mcmEAAAArdGZyYQEAAAAAAAABAAAAAAAAAAEAAAAAAAAAAAAAAAAAAATjAQEBAAAAK3RmcmEBAAAAAAAAAgAAAAAAAAABAAAAAAAAAAAAAAAAAAAE4wEBAQAAABBtZnJvAAAAAAAAAG4=";
+
+const LIVE_BOOTSTRAP_WEBM_B64 = "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAUsEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggGLTbuMU6uEHFO7a1OsggUW7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjIuMy4xMDBXQYxMYXZmNjIuMy4xMDBEiYhBW3dAAAAAABZUrmtAr64BAAAAAAAAQdeBAXPFiI+qRWAT/wb4nIEAIrWcg3VuZIiBAIaFVl9WUDiDgQEj44OEO5rKAOCSsIIBkLqCA2CagQJVsIRVuYEBrgEAAAAAAABc14ECc8WIEflj/6aGINScgQAitZyDdW5kiIEAhoZBX09QVVNWqoNjLqBWu4QExLQAg4EC4ZGfgQG1iEDncAAAAAAAYmSBEGOik09wdXNIZWFkAQE4AYC7AAAAAAASVMNnQNVzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYyLjMuMTAwc3PWY8CLY8WIj6pFYBP/BvhnyKFFo4dFTkNPREVSRIeUTGF2YzYyLjExLjEwMCBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAxLjAwMDAwMDAwMABzc9djwItjxYgR+WP/poYg1GfIokWjh0VOQ09ERVJEh5VMYXZjNjIuMTEuMTAwIGxpYm9wdXNnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjEwODAwMDAwMAAfQ7Z1QqrngQCjh4IAAID4//6jQmWBAACAcEoAnQEqkAFgAwqHCIWFiJmEiDiCAAYWBPcGgWSfa9ubJzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh7Jzh69AD+59AAo4eCABWA+P/+o4eCACmA+P/+o4eCAD2A+P/+o4eCAFGA+P/+oJChh4IAZQD4//51ooQAzf5gHFO7a5G7j7OBALeK94EB8YICZvCBDA==";
+
+function formatLiveDelayClock(nowMs = Date.now()) {
+  const totalSec = Math.floor(nowMs / 1000);
+  const mm = String(Math.floor(totalSec / 60) % 60).padStart(2, "0");
+  const ss = String(totalSec % 60).padStart(2, "0");
+  const tenth = Math.floor((nowMs % 1000) / 100);
+  return `${mm}:${ss}.${tenth}`;
+}
 
 function decodeBase64ToUint8(b64) {
   const bin = atob(b64);
@@ -6927,6 +7418,20 @@ const LiveMirrorEngine = {
   _autoPlayUntilTs: 0,
   _autoPlayWatchdogId: null,
   _videoTrack: null,
+  engineMode: "webcodecs",
+  burstFree: false,
+  noTvAudio: false,
+  showDelayClock: false,
+  _wcVideoEnc: null,
+  _wcAudioEnc: null,
+  _wcAudioReader: null,
+  _wcMuxer: null,
+  _wcFrameIdx: 0,
+  _wcStartMs: 0,
+  _wcAudioT0Us: null,
+  _wcInitSent: false,
+  _wcAudioBuf: [],
+  _webmHeaderPatched: false,
   presetKey: "balanced",
   protocol: "mp4",
   muteLocal: true,
@@ -6956,26 +7461,44 @@ const LiveMirrorEngine = {
   lastCastMsg: "",
   stateLabel: "",
 
-  pickFormat() {
+  isWebCodecsSupported() {
+    return typeof VideoEncoder === "function" && typeof VideoFrame === "function";
+  },
+
+  getEffectiveEngine() {
+    if (this.engineMode === "webcodecs" && !this.isWebCodecsSupported()) {
+      return "mp4_mr";
+    }
+    return this.engineMode || "mp4_mr";
+  },
+
+  getEngineLabel(mode) {
+    const m = mode || this.getEffectiveEngine();
+    if (m === "webcodecs") return "WebCodecs 66ms";
+    if (m === "webm_live") return "WebM DateUTC";
+    return "MediaRecorder MP4";
+  },
+
+  pickFormat(forceWebm = false) {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
       return { mode: "none", mimeType: "" };
     }
-    const mp4Candidates = [
-      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-      "video/mp4;codecs=avc1.4d401f,mp4a.40.2",
-      "video/mp4;codecs=avc1,mp4a.40.2",
-      "video/mp4"
-    ];
-    for (const m of mp4Candidates) {
-      if (MediaRecorder.isTypeSupported(m)) {
-        return { mode: "mp4", mimeType: m };
+    if (!forceWebm) {
+      const mp4Candidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4;codecs=avc1.4d401f,mp4a.40.2",
+        "video/mp4;codecs=avc1,mp4a.40.2",
+        "video/mp4"
+      ];
+      for (const m of mp4Candidates) {
+        if (MediaRecorder.isTypeSupported(m)) {
+          return { mode: "mp4", mimeType: m };
+        }
       }
     }
-    const webmCandidates = [
-      "video/webm;codecs=vp8,opus",
-      "video/webm;codecs=vp9,opus",
-      "video/webm"
-    ];
+    const webmCandidates = this.noTvAudio
+      ? ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"]
+      : ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"];
     for (const m of webmCandidates) {
       if (MediaRecorder.isTypeSupported(m)) return { mode: "webm", mimeType: m };
     }
@@ -7004,9 +7527,13 @@ const LiveMirrorEngine = {
     if (pillTxt && this.active) {
       const kb = Math.round((this.bytesSent || 0) / 1024);
       const shortRes = this.canvas ? `${this.canvas.width}×${this.canvas.height}` : "LIVE";
-      pillTxt.textContent = this.tvConnected
-        ? `TV AO VIVO · ${shortRes} · ${kb} KB`
-        : `${this.ready ? "AO VIVO PRONTO" : "PREPARANDO"} · ${shortRes} · ${kb} KB`;
+      if (this.showDelayClock) {
+        pillTxt.textContent = `DELAY ${formatLiveDelayClock()} · ${kb} KB`;
+      } else {
+        pillTxt.textContent = this.tvConnected
+          ? `TV AO VIVO · ${shortRes} · ${kb} KB`
+          : `${this.ready ? "AO VIVO PRONTO" : "PREPARANDO"} · ${shortRes} · ${kb} KB`;
+      }
     }
     const tel = document.getElementById("live-mirror-telemetry");
     if (tel && this.active) {
@@ -7014,9 +7541,29 @@ const LiveMirrorEngine = {
       const playerStatus = getLivePlayerStatusLabel(this);
       const kfHtml = this.lastSegIntervalMs > 0 ? ` · bloco ~${this.lastSegIntervalMs}ms` : "";
       const errHtml = this.lastError ? ` · <span style="color:var(--danger);">${this.lastError}</span>` : "";
-      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${kfHtml}${errHtml}`;
+      tel.innerHTML = `<strong>Motor:</strong> ${this.getEngineLabel()} · <strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${kfHtml}${errHtml}`;
     }
     applyCastUi();
+  },
+
+  rearmForEngine() {
+    if (this.active) return;
+    if (this._prearmCtrl) {
+      try { this._prearmCtrl.abort(); } catch (e) {}
+      this._prearmCtrl = null;
+    }
+    if (this._rearmTimer) {
+      clearTimeout(this._rearmTimer);
+      this._rearmTimer = null;
+    }
+    this.prearming = false;
+    this.prearmed = false;
+    this.prearmPostDone = false;
+    this.prearmSessionId = "";
+    this.prearmUrl = "";
+    this.videoMetaReady = false;
+    this.tvAvailable = null;
+    this.prearm();
   },
 
   async prearm() {
@@ -7026,14 +7573,20 @@ const LiveMirrorEngine = {
       this._rearmTimer = null;
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-    const fmt = this.pickFormat();
-    if (fmt.mode !== "mp4" || typeof fetch !== "function") return;
+    const eff = this.getEffectiveEngine();
+    const isWebm = eff === "webm_live";
+    if (!isWebm && !this.isWebCodecsSupported() && this.pickFormat().mode !== "mp4") return;
+    if (isWebm && this.pickFormat(true).mode !== "webm") return;
+    if (typeof fetch !== "function") return;
     const lv = getTvLiveVideoEl();
     if (!lv) return;
 
+    const ext = isWebm ? "webm" : "mp4";
+    const ctype = isWebm ? "video/webm" : "video/mp4";
+    const b64 = isWebm ? LIVE_BOOTSTRAP_WEBM_B64 : LIVE_BOOTSTRAP_MP4_B64;
     const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const sid = `cadence-m-${rand}`;
-    const url = `https://ppng.io/${sid}.mp4`;
+    const url = `https://ppng.io/${sid}.${ext}`;
 
     if (this._prearmCtrl) {
       try { this._prearmCtrl.abort(); } catch (e) {}
@@ -7054,10 +7607,10 @@ const LiveMirrorEngine = {
     lv.src = url;
 
     try {
-      const bootBytes = decodeBase64ToUint8(LIVE_BOOTSTRAP_MP4_B64);
+      const bootBytes = decodeBase64ToUint8(b64);
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "video/mp4" },
+        headers: { "Content-Type": ctype },
         body: bootBytes,
         signal: ctrl ? ctrl.signal : undefined
       });
@@ -7093,11 +7646,19 @@ const LiveMirrorEngine = {
     }
     if (APP.cast && APP.cast.connected) stopBrowserCast();
 
-    const fmt = this.pickFormat();
-    if (fmt.mode === "none") {
-      this.lastCastMsg = "Este navegador não suporta MediaRecorder para transmissão ao vivo.";
-      if (APP.activeSheet === "cast") renderCastSheet();
-      return;
+    let effEngine = this.getEffectiveEngine();
+    let fmt = { mode: effEngine, mimeType: "" };
+    if (effEngine === "webm_live") {
+      fmt = this.pickFormat(true);
+      if (fmt.mode !== "webm") effEngine = "mp4_mr";
+    }
+    if (effEngine === "mp4_mr") {
+      fmt = this.pickFormat(false);
+      if (fmt.mode === "none") {
+        this.lastCastMsg = "Este navegador não suporta MediaRecorder para transmissão ao vivo.";
+        if (APP.activeSheet === "cast") renderCastSheet();
+        return;
+      }
     }
 
     const reqSid = (opts && opts.sessionId) || "";
@@ -7119,7 +7680,7 @@ const LiveMirrorEngine = {
     this._autoPlayUntilTs = 0;
     clearInterval(this._autoPlayWatchdogId);
     this._autoPlayWatchdogId = null;
-    this.protocol = "mp4";
+    this.protocol = effEngine === "webm_live" ? "webm" : "mp4";
 
     const preset = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
     if (!this.canvas) {
@@ -7138,36 +7699,13 @@ const LiveMirrorEngine = {
     DomCanvasPainter.start(cw, ch);
     renderLiveMirrorFrame(this.canvas, this.ctx);
 
-    let vStream = null;
-    this._videoTrack = null;
-    try {
-      vStream = this.canvas.captureStream(0);
-      const vt = vStream && vStream.getVideoTracks ? vStream.getVideoTracks()[0] : null;
-      if (vt && typeof vt.requestFrame === "function") {
-        this._videoTrack = vt;
-        try { vt.requestFrame(); } catch (e) {}
-      } else {
-        try { vStream.getTracks().forEach(t => t.stop()); } catch (e) {}
-        vStream = null;
-      }
-    } catch (e) {
-      vStream = null;
-      this._videoTrack = null;
-    }
-    if (!vStream) {
-      vStream = this.canvas.captureStream(preset.fps);
-    }
-    const aStream = SoundEngine.getMirrorAudioStream();
-    SoundEngine.setLocalMute(this.muteLocal);
-
-    const tracks = [...vStream.getVideoTracks()];
-    if (aStream) tracks.push(...aStream.getAudioTracks());
-    this.stream = new MediaStream(tracks);
+    const aStream = this.noTvAudio ? null : SoundEngine.getMirrorAudioStream();
+    SoundEngine.setLocalMute(this.noTvAudio ? false : this.muteLocal);
 
     this.active = true;
     this.tvConnected = false;
-    this.mode = fmt.mode;
-    this.mimeType = fmt.mimeType;
+    this.mode = effEngine === "webcodecs" ? "webcodecs" : (effEngine === "webm_live" ? "webm_live" : fmt.mode);
+    this.mimeType = fmt.mimeType || "";
     this.ready = reusePrearmed;
     if (!reusePrearmed) {
       this.videoMetaReady = false;
@@ -7184,6 +7722,7 @@ const LiveMirrorEngine = {
     this.lastChunkTs = Date.now();
     this.lastSegTs = 0;
     this.lastSegIntervalMs = 0;
+    this._webmHeaderPatched = false;
     this.stateLabel = reusePrearmed ? "Transmitindo na TV…" : "Preparando 1º bloco…";
 
     const onStats = (s) => {
@@ -7209,57 +7748,290 @@ const LiveMirrorEngine = {
       if (this.publisher) this.publisher.pushSegment(seg);
     };
 
-    if (this.mode === "mp4") {
-      this.publisher = new PpngLiveMp4Publisher({
-        sessionId: reusePrearmed ? reqSid : undefined,
-        skipProbe: reusePrearmed,
-        onStats
-      });
-      this.muxer = new Mp4HlsMuxer({
-        targetSegSec: 0,
-        onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
-        onSegment: emitSegWithTiming
-      });
-      this.publisher.start();
-    } else if (this.mode === "hls") {
-      this.publisher = new PpngHlsPublisher({ onStats });
-      this.muxer = new Mp4HlsMuxer({
-        targetSegSec: 2.8,
-        onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
-        onSegment: emitSegWithTiming
-      });
-      this.publisher.start();
-    } else {
-      this.publisher = new PpngWebmPublisher({ mimeType: this.mimeType, onStats });
-      this.muxer = null;
-      this.publisher.start();
+    if (this.mode === "webcodecs") {
+      try {
+        this._startWebCodecsEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming);
+      } catch (e) {
+        this._stopWebCodecs();
+        if (this.publisher) { this.publisher.stop(); this.publisher = null; }
+        fmt = this.pickFormat(false);
+        if (fmt.mode === "none") {
+          this.stop();
+          return;
+        }
+        this.mode = fmt.mode;
+        this.mimeType = fmt.mimeType;
+      }
     }
 
-    const kfMs = preset.kfMs || 250;
-    this._startRecorder(preset.bps, kfMs);
-    const intervalMs = Math.max(40, Math.round(1000 / preset.fps));
-    this.drawTimerId = setInterval(() => {
-      if (this.active && this.ctx) {
-        renderLiveMirrorFrame(this.canvas, this.ctx);
-        if (this._videoTrack && typeof this._videoTrack.requestFrame === "function") {
-          try { this._videoTrack.requestFrame(); } catch (e) {}
+    if (this.mode !== "webcodecs") {
+      let vStream = null;
+      this._videoTrack = null;
+      try {
+        vStream = this.canvas.captureStream(0);
+        const vt = vStream && vStream.getVideoTracks ? vStream.getVideoTracks()[0] : null;
+        if (vt && typeof vt.requestFrame === "function") {
+          this._videoTrack = vt;
+          try { vt.requestFrame(); } catch (e) {}
+        } else {
+          try { vStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+          vStream = null;
         }
+      } catch (e) {
+        vStream = null;
+        this._videoTrack = null;
       }
-    }, intervalMs);
+      if (!vStream) {
+        vStream = this.canvas.captureStream(preset.fps);
+      }
+      const tracks = [...vStream.getVideoTracks()];
+      if (aStream) tracks.push(...aStream.getAudioTracks());
+      this.stream = new MediaStream(tracks);
 
-    this.watchdogId = setInterval(() => {
-      if (!this.active) return;
-      if (Date.now() - this.lastChunkTs > 12000) {
-        this.lastChunkTs = Date.now();
-        this.errors++;
-        this.stateLabel = "Recuperando captura…";
-        this._restartRecorder(preset.bps, kfMs);
+      if (this.mode === "webm_live") {
+        this.publisher = new PpngLiveMp4Publisher({
+          sessionId: reusePrearmed ? reqSid : undefined,
+          skipProbe: reusePrearmed,
+          ext: "webm",
+          contentType: "video/webm",
+          onStats
+        });
+        this.muxer = null;
+        this.publisher.start();
+      } else if (this.mode === "mp4") {
+        this.publisher = new PpngLiveMp4Publisher({
+          sessionId: reusePrearmed ? reqSid : undefined,
+          skipProbe: reusePrearmed,
+          burstFreeBytes: this.burstFree ? 1800000 : 0,
+          onStats
+        });
+        this.muxer = new Mp4HlsMuxer({
+          targetSegSec: 0,
+          onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
+          onSegment: emitSegWithTiming
+        });
+        this.publisher.start();
+      } else if (this.mode === "hls") {
+        this.publisher = new PpngHlsPublisher({ onStats });
+        this.muxer = new Mp4HlsMuxer({
+          targetSegSec: 2.8,
+          onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
+          onSegment: emitSegWithTiming
+        });
+        this.publisher.start();
+      } else {
+        this.publisher = new PpngWebmPublisher({ mimeType: this.mimeType, onStats });
+        this.muxer = null;
+        this.publisher.start();
       }
-    }, 3000);
+
+      const kfMs = preset.kfMs || 250;
+      this._startRecorder(preset.bps, kfMs);
+      const intervalMs = Math.max(40, Math.round(1000 / preset.fps));
+      this.drawTimerId = setInterval(() => {
+        if (this.active && this.ctx) {
+          renderLiveMirrorFrame(this.canvas, this.ctx);
+          if (this._videoTrack && typeof this._videoTrack.requestFrame === "function") {
+            try { this._videoTrack.requestFrame(); } catch (e) {}
+          }
+        }
+      }, intervalMs);
+
+      this.watchdogId = setInterval(() => {
+        if (!this.active) return;
+        if (Date.now() - this.lastChunkTs > 12000) {
+          this.lastChunkTs = Date.now();
+          this.errors++;
+          this.stateLabel = "Recuperando captura…";
+          this._restartRecorder(preset.bps, kfMs);
+        }
+      }, 3000);
+    }
 
     acquireCastWakeLock();
     this.updateUi();
     if (APP.activeSheet === "cast") renderCastSheet();
+  },
+
+  _startWebCodecsEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming) {
+    const aTrack = aStream && aStream.getAudioTracks ? aStream.getAudioTracks()[0] : null;
+    const wantAudio = Boolean(!this.noTvAudio && aTrack && typeof AudioEncoder === "function" && typeof MediaStreamTrackProcessor === "function");
+    const aSet = wantAudio && typeof aTrack.getSettings === "function" ? aTrack.getSettings() : {};
+    const audioSampleRate = (aSet && aSet.sampleRate) || 48000;
+    const audioChannels = 1;
+
+    this.publisher = new PpngLiveMp4Publisher({
+      sessionId: reusePrearmed ? reqSid : undefined,
+      skipProbe: reusePrearmed,
+      burstFreeBytes: this.burstFree ? 1800000 : 0,
+      onStats
+    });
+    this.muxer = null;
+    this._wcMuxer = new WebCodecsFmp4Muxer({ hasAudio: wantAudio, audioSampleRate });
+    this._wcFrameIdx = 0;
+    this._wcStartMs = performance.now();
+    this._wcAudioT0Us = null;
+    this._wcInitSent = false;
+    this._wcAudioBuf = [];
+    this.publisher.start();
+
+    const mux = this._wcMuxer;
+    const durUsDefault = Math.round(1000000 / (preset.fps || 15));
+    const vEnc = new VideoEncoder({
+      output: (chunk, meta) => {
+        if (!this.active || !this._wcMuxer || !this.publisher) return;
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        const isKey = chunk.type === "key";
+        if (!this._wcInitSent) {
+          const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
+          if (!desc) return;
+          const initBytes = mux.buildInit({
+            width: cw,
+            height: ch,
+            avcC: desc,
+            hasAudio: mux.hasAudio,
+            audioSampleRate,
+            audioChannels
+          });
+          this._wcInitSent = true;
+          this.publisher.setInit(initBytes);
+        }
+        const frag = mux.buildVideoFragment(data, chunk.timestamp, chunk.duration || durUsDefault, isKey);
+        this.lastChunkTs = Date.now();
+        emitSegWithTiming({ bytes: frag });
+      },
+      error: (err) => {
+        if (!this.active) return;
+        this.errors++;
+        this.lastError = "WebCodecs: " + (err && err.message ? err.message.slice(0, 40) : "fallback");
+        this.stop({ skipRearm: true });
+        this.engineMode = "mp4_mr";
+        this.start();
+      }
+    });
+
+    const cfg = {
+      codec: "avc1.42E01E",
+      width: cw,
+      height: ch,
+      bitrate: preset.bps,
+      framerate: preset.fps,
+      latencyMode: "realtime",
+      avc: { format: "avc" }
+    };
+    try {
+      vEnc.configure(cfg);
+    } catch (e) {
+      cfg.codec = "avc1.42001E";
+      vEnc.configure(cfg);
+    }
+    this._wcVideoEnc = vEnc;
+
+    if (wantAudio) {
+      this._startWebCodecsAudio(aTrack, audioSampleRate, audioChannels, mux);
+    }
+
+    const encodeFrame = () => {
+      if (!this.active || !this._wcVideoEnc || this._wcVideoEnc.state !== "configured") return;
+      if (this._wcVideoEnc.encodeQueueSize > 2) return;
+      const ptsUs = Math.max(0, Math.round((performance.now() - this._wcStartMs) * 1000));
+      const idx = this._wcFrameIdx++;
+      let vf = null;
+      try {
+        vf = new VideoFrame(this.canvas, { timestamp: ptsUs, duration: durUsDefault });
+        this._wcVideoEnc.encode(vf, { keyFrame: (idx === 0 || idx % Math.max(1, preset.fps) === 0) });
+        this.lastChunkTs = Date.now();
+      } catch (e) {
+      } finally {
+        if (vf) { try { vf.close(); } catch (e) {} }
+      }
+    };
+
+    encodeFrame();
+    const intervalMs = Math.max(40, Math.round(1000 / (preset.fps || 15)));
+    this.drawTimerId = setInterval(() => {
+      if (this.active && this.ctx) {
+        renderLiveMirrorFrame(this.canvas, this.ctx);
+        encodeFrame();
+      }
+    }, intervalMs);
+  },
+
+  async _startWebCodecsAudio(aTrack, sampleRate, channels, mux) {
+    try {
+      const support = await AudioEncoder.isConfigSupported({
+        codec: "mp4a.40.2",
+        sampleRate,
+        numberOfChannels: channels,
+        bitrate: 64000
+      });
+      if (!support || !support.supported || !this.active) return;
+
+      const aEnc = new AudioEncoder({
+        output: (chunk) => {
+          if (!this.active || !this._wcMuxer || !this.publisher) return;
+          if (this._wcAudioT0Us === null) this._wcAudioT0Us = chunk.timestamp;
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          const durTicks = Math.round(((chunk.duration || 21333) * mux.audioTimescale) / 1000000);
+          this._wcAudioBuf.push({ data, durTicks, ptsUs: chunk.timestamp });
+          if (this._wcInitSent && this._wcAudioBuf.length >= 2) {
+            const batch = this._wcAudioBuf.splice(0, this._wcAudioBuf.length);
+            const basePts = Math.max(0, batch[0].ptsUs - (this._wcAudioT0Us || 0));
+            const frag = mux.buildAudioFragment(batch, basePts);
+            if (frag.byteLength) this.publisher.pushSegment({ bytes: frag });
+          }
+        },
+        error: () => {}
+      });
+      aEnc.configure({
+        codec: "mp4a.40.2",
+        sampleRate,
+        numberOfChannels: channels,
+        bitrate: 64000
+      });
+      this._wcAudioEnc = aEnc;
+
+      const proc = new MediaStreamTrackProcessor({ track: aTrack });
+      const reader = proc.readable.getReader();
+      this._wcAudioReader = reader;
+      while (this.active && this._wcAudioEnc && this._wcAudioEnc.state === "configured") {
+        const { value: audioData, done } = await reader.read();
+        if (done || !audioData) break;
+        try {
+          if (this.active && this._wcAudioEnc && this._wcAudioEnc.state === "configured") {
+            if (this._wcAudioEnc.encodeQueueSize <= 6) {
+              this._wcAudioEnc.encode(audioData);
+            }
+          }
+        } catch (e) {
+        } finally {
+          try { audioData.close(); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  },
+
+  _stopWebCodecs() {
+    if (this._wcAudioReader) {
+      try { this._wcAudioReader.cancel().catch(() => {}); } catch (e) {}
+      this._wcAudioReader = null;
+    }
+    if (this._wcAudioEnc) {
+      try { if (this._wcAudioEnc.state !== "closed") this._wcAudioEnc.close(); } catch (e) {}
+      this._wcAudioEnc = null;
+    }
+    if (this._wcVideoEnc) {
+      try { if (this._wcVideoEnc.state !== "closed") this._wcVideoEnc.close(); } catch (e) {}
+      this._wcVideoEnc = null;
+    }
+    this._wcMuxer = null;
+    this._wcFrameIdx = 0;
+    this._wcStartMs = 0;
+    this._wcAudioT0Us = null;
+    this._wcInitSent = false;
+    this._wcAudioBuf = [];
   },
 
   _startRecorder(bps, kfMs = 250) {
@@ -7286,7 +8058,17 @@ const LiveMirrorEngine = {
           const buf = await ev.data.arrayBuffer();
           if (!this.active) return;
           const u8 = new Uint8Array(buf);
-          if ((this.mode === "mp4" || this.mode === "hls") && this.muxer) {
+          if (this.mode === "webm_live" && this.publisher) {
+            const now = Date.now();
+            if (this.lastSegTs > 0) this.lastSegIntervalMs = now - this.lastSegTs;
+            this.lastSegTs = now;
+            if (!this._webmHeaderPatched) {
+              this._webmHeaderPatched = true;
+              this.publisher.setInit(patchWebmLiveDateUtc(u8));
+            } else {
+              this.publisher.pushSegment({ bytes: u8 });
+            }
+          } else if ((this.mode === "mp4" || this.mode === "hls") && this.muxer) {
             this.muxer.push(u8);
           } else if (this.publisher && typeof this.publisher.pushChunk === "function") {
             this.publisher.pushChunk(u8);
@@ -7336,6 +8118,7 @@ const LiveMirrorEngine = {
     clearInterval(this._autoPlayWatchdogId);
     this._autoPlayWatchdogId = null;
     this._videoTrack = null;
+    this._webmHeaderPatched = false;
     this.lastSegTs = 0;
     this.lastSegIntervalMs = 0;
     this.active = false;
@@ -7350,6 +8133,7 @@ const LiveMirrorEngine = {
     clearInterval(this.watchdogId);
     this.drawTimerId = null;
     this.watchdogId = null;
+    this._stopWebCodecs();
     DomCanvasPainter.stop();
 
     if (this.recorder) {
@@ -7597,9 +8381,35 @@ function setLiveMirrorPreset(val) {
   if (LIVE_MIRROR_PRESETS[val]) LiveMirrorEngine.presetKey = val;
 }
 
+function setLiveMirrorEngine(val) {
+  if (val === "webcodecs" || val === "webm_live" || val === "mp4_mr") {
+    LiveMirrorEngine.engineMode = val;
+    LiveMirrorEngine.rearmForEngine();
+    if (APP.activeSheet === "cast") renderCastSheet();
+  }
+}
+
 function toggleLiveMirrorLocalMute(checked) {
   LiveMirrorEngine.muteLocal = Boolean(checked);
-  if (LiveMirrorEngine.active) SoundEngine.setLocalMute(LiveMirrorEngine.muteLocal);
+  if (LiveMirrorEngine.active) {
+    SoundEngine.setLocalMute(LiveMirrorEngine.noTvAudio ? false : LiveMirrorEngine.muteLocal);
+  }
+}
+
+function toggleLiveMirrorBurstFree(checked) {
+  LiveMirrorEngine.burstFree = Boolean(checked);
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+function toggleLiveMirrorNoAudio(checked) {
+  LiveMirrorEngine.noTvAudio = Boolean(checked);
+  LiveMirrorEngine.rearmForEngine();
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+function toggleLiveMirrorDelayClock(checked) {
+  LiveMirrorEngine.showDelayClock = Boolean(checked);
+  if (LiveMirrorEngine.active) LiveMirrorEngine.updateUi();
 }
 
 function getLivePlayerStatusLabel(live) {
@@ -7799,11 +8609,11 @@ function renderCastSheet() {
 
         ${live.active ? `
           <div class="cast-telemetry" id="live-mirror-telemetry">
-            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> enviados · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastSegIntervalMs > 0 ? ` · bloco ~${live.lastSegIntervalMs}ms` : ""}${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
+            <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastSegIntervalMs > 0 ? ` · bloco ~${live.lastSegIntervalMs}ms` : ""}${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
           </div>
         ` : `
           <div class="cast-telemetry" style="font-size:12px;">
-            <strong>Status:</strong> ${playerStatus}
+            <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${playerStatus}
           </div>
         `}
 
@@ -7816,18 +8626,40 @@ function renderCastSheet() {
           <button class="btn btn-block" style="color:var(--danger);border-color:var(--danger);" onclick="stopLiveMirror()">Parar transmissão na TV</button>
         ` : ""}
 
-        <div style="margin-top:4px;">
-          <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-preset">Qualidade do vídeo</label>
-          <select id="live-mirror-preset" style="width:100%;" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
-            ${Object.entries(LIVE_MIRROR_PRESETS).map(([k, v]) => `
-              <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
-            `).join("")}
-          </select>
+        <div class="grid-2" style="gap:8px;margin-top:4px;">
+          <div>
+            <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-engine">Motor de streaming</label>
+            <select id="live-mirror-engine" style="width:100%;" onchange="setLiveMirrorEngine(this.value)" ${live.active ? "disabled" : ""}>
+              <option value="webcodecs" ${live.engineMode === "webcodecs" ? "selected" : ""}>WebCodecs fMP4 (66ms/frame · Padrão)</option>
+              <option value="webm_live" ${live.engineMode === "webm_live" ? "selected" : ""}>WebM Live + DateUTC (Modo kLive · 1 frame)</option>
+              <option value="mp4_mr" ${live.engineMode === "mp4_mr" ? "selected" : ""}>MediaRecorder MP4 (Estável)</option>
+            </select>
+          </div>
+          <div>
+            <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-preset">Qualidade do vídeo</label>
+            <select id="live-mirror-preset" style="width:100%;" onchange="setLiveMirrorPreset(this.value)" ${live.active ? "disabled" : ""}>
+              ${Object.entries(LIVE_MIRROR_PRESETS).map(([k, v]) => `
+                <option value="${k}" ${live.presetKey === k ? "selected" : ""}>${v.label}</option>
+              `).join("")}
+            </select>
+          </div>
         </div>
 
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" ${live.muteLocal ? "checked" : ""} onchange="toggleLiveMirrorLocalMute(this.checked)">
           <span>Silenciar som no celular enquanto espelha na TV</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.burstFree ? "checked" : ""} ${live.active || live.engineMode === "webm_live" ? "disabled" : ""} onchange="toggleLiveMirrorBurstFree(this.checked)">
+          <span>Burst anti-buffer (free 1.8 MB)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.noTvAudio ? "checked" : ""} ${live.active ? "disabled" : ""} onchange="toggleLiveMirrorNoAudio(this.checked)">
+          <span>Sem áudio na TV (menor buffer A/V)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.showDelayClock ? "checked" : ""} onchange="toggleLiveMirrorDelayClock(this.checked)">
+          <span>Cronômetro na tela (medir delay)</span>
         </label>
       </div>
 
