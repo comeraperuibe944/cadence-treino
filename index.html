@@ -6613,6 +6613,135 @@ class PpngLiveMp4Publisher {
   }
 }
 
+const HOME_RELAY_BASE = "https://168-138-128-160.sslip.io:25565/cadence-live";
+
+class HomeVpsWsPublisher {
+  constructor(opts = {}) {
+    const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    this.sessionId = opts.sessionId || `cadence-m-${rand}`;
+    this.ext = opts.ext === "webm" ? "webm" : "mp4";
+    this.token = opts.token || "";
+    this.burstFreeBytes = opts.burstFreeBytes || 0;
+    this.playlistUrl = `${HOME_RELAY_BASE}/s/${this.sessionId}.${this.ext}`;
+    this.streamUrl = this.playlistUrl;
+    const wsBase = HOME_RELAY_BASE.replace(/^https:/i, "wss:");
+    this.wsUrl = `${wsBase}/ws/${this.sessionId}?ext=${this.ext}&token=${encodeURIComponent(this.token)}&burst=${this.burstFreeBytes}`;
+    this.onStats = opts.onStats || null;
+
+    this.active = false;
+    this.ws = null;
+    this.initBytes = null;
+    this._lastKeyChunk = null;
+    this._reconnTimer = null;
+    this.bytesSent = 0;
+    this.segmentsReady = 0;
+    this.tvFetches = 1;
+    this.errors = 0;
+    this.lastError = "";
+    this.stateLabel = "Transmitindo (Casa VPS)";
+  }
+
+  _emitStats() {
+    if (typeof this.onStats === "function") {
+      this.onStats({
+        bytesSent: this.bytesSent,
+        segmentsReady: this.segmentsReady,
+        tvFetches: this.tvFetches,
+        errors: this.errors,
+        lastError: this.lastError,
+        stateLabel: this.stateLabel,
+        ready: true
+      });
+    }
+  }
+
+  _sendFramed(kindByte, bytes) {
+    if (!this.ws || this.ws.readyState !== 1 || !bytes || !bytes.byteLength) return false;
+    const pkt = new Uint8Array(1 + bytes.byteLength);
+    pkt[0] = kindByte;
+    pkt.set(bytes, 1);
+    try {
+      this.ws.send(pkt);
+      this.bytesSent += pkt.byteLength;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  _connect() {
+    if (!this.active || typeof WebSocket !== "function") return;
+    try {
+      const ws = new WebSocket(this.wsUrl);
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => {
+        if (!this.active) { try { ws.close(); } catch (e) {} return; }
+        this.ws = ws;
+        this.lastError = "";
+        this.stateLabel = "Transmitindo (Casa VPS)";
+        if (this.initBytes) this._sendFramed(0x01, this.initBytes);
+        if (this._lastKeyChunk) this._sendFramed(0x02, this._lastKeyChunk);
+        this._emitStats();
+      };
+      ws.onclose = () => {
+        if (this.ws === ws) this.ws = null;
+        if (this.active) {
+          this.stateLabel = "Reconectando VPS…";
+          this._emitStats();
+          clearTimeout(this._reconnTimer);
+          this._reconnTimer = setTimeout(() => this._connect(), 300);
+        }
+      };
+      ws.onerror = () => {
+        this.errors++;
+        this.lastError = "WS Casa VPS";
+        this._emitStats();
+      };
+    } catch (e) {
+      this.errors++;
+      this.lastError = e && e.message ? e.message.slice(0, 40) : "WS";
+      this._emitStats();
+    }
+  }
+
+  start() {
+    this.active = true;
+    this.stateLabel = "Transmitindo (Casa VPS)";
+    this._connect();
+    this._emitStats();
+  }
+
+  stop() {
+    this.active = false;
+    clearTimeout(this._reconnTimer);
+    this._reconnTimer = null;
+    if (this.ws) {
+      try { this.ws.close(); } catch (e) {}
+      this.ws = null;
+    }
+    this.initBytes = null;
+    this._lastKeyChunk = null;
+  }
+
+  setInit(bytes) {
+    if (!this.active || !bytes || !bytes.byteLength) return;
+    this.initBytes = bytes;
+    if (this._sendFramed(0x01, bytes)) this._emitStats();
+  }
+
+  pushSegment(seg) {
+    if (!this.active || !seg || !seg.bytes || !seg.bytes.byteLength) return;
+    this.segmentsReady++;
+    const isKey = Boolean(seg.isKey);
+    if (isKey) this._lastKeyChunk = seg.bytes;
+    if (this.ws && this.ws.readyState === 1) {
+      if (!isKey && this.ws.bufferedAmount > 512 * 1024) return;
+      this._sendFramed(isKey ? 0x02 : 0x03, seg.bytes);
+    }
+    this._emitStats();
+  }
+}
+
 class PpngWebmPublisher {
   constructor(opts = {}) {
     const rand = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -7418,6 +7547,8 @@ const LiveMirrorEngine = {
   _autoPlayUntilTs: 0,
   _autoPlayWatchdogId: null,
   _videoTrack: null,
+  usingHomeRelay: false,
+  _homeRelayToken: "",
   engineMode: "webcodecs",
   burstFree: false,
   noTvAudio: false,
@@ -7540,10 +7671,36 @@ const LiveMirrorEngine = {
       const kb = (this.bytesSent / 1024).toFixed(0);
       const playerStatus = getLivePlayerStatusLabel(this);
       const kfHtml = this.lastSegIntervalMs > 0 ? ` · bloco ~${this.lastSegIntervalMs}ms` : "";
+      const netStr = this.usingHomeRelay ? "Casa VPS (10ms)" : "ppng.io";
       const errHtml = this.lastError ? ` · <span style="color:var(--danger);">${this.lastError}</span>` : "";
-      tel.innerHTML = `<strong>Motor:</strong> ${this.getEngineLabel()} · <strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${kfHtml}${errHtml}`;
+      tel.innerHTML = `<strong>Rede:</strong> ${netStr} · <strong>Motor:</strong> ${this.getEngineLabel()} · <strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${kfHtml}${errHtml}`;
     }
     applyCastUi();
+  },
+
+  async detectHomeRelay() {
+    this.usingHomeRelay = false;
+    this._homeRelayToken = "";
+    if (typeof fetch !== "function" || typeof WebSocket !== "function") return false;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 1200) : null;
+    try {
+      const res = await fetch(`${HOME_RELAY_BASE}/health`, {
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res.ok) return false;
+      const j = await res.json();
+      if (j && j.ok && j.token) {
+        this.usingHomeRelay = true;
+        this._homeRelayToken = j.token;
+        return true;
+      }
+    } catch (e) {
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return false;
   },
 
   rearmForEngine() {
@@ -7581,19 +7738,22 @@ const LiveMirrorEngine = {
     const lv = getTvLiveVideoEl();
     if (!lv) return;
 
+    this.prearming = true;
+    await this.detectHomeRelay();
+    if (this.active || !this.prearming) return;
+
     const ext = isWebm ? "webm" : "mp4";
     const ctype = isWebm ? "video/webm" : "video/mp4";
     const b64 = isWebm ? LIVE_BOOTSTRAP_WEBM_B64 : LIVE_BOOTSTRAP_MP4_B64;
     const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const sid = `cadence-m-${rand}`;
-    const url = `https://ppng.io/${sid}.${ext}`;
+    const url = this.usingHomeRelay ? `${HOME_RELAY_BASE}/s/${sid}.${ext}` : `https://ppng.io/${sid}.${ext}`;
 
     if (this._prearmCtrl) {
       try { this._prearmCtrl.abort(); } catch (e) {}
     }
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     this._prearmCtrl = ctrl;
-    this.prearming = true;
     this.prearmed = false;
     this.prearmPostDone = false;
     this.prearmSessionId = sid;
@@ -7605,6 +7765,19 @@ const LiveMirrorEngine = {
     bindLiveVideoRemoteEvents();
     lv.preload = "metadata";
     lv.src = url;
+
+    if (this.usingHomeRelay) {
+      this.prearmPostDone = true;
+      this.prearming = false;
+      if (lv.readyState >= 1) {
+        this.videoMetaReady = true;
+        this.prearmed = true;
+        nudgeLiveRemoteAvailability(lv);
+      }
+      this.updateUi();
+      if (APP.activeSheet === "cast") renderCastSheet();
+      return;
+    }
 
     try {
       const bootBytes = decodeBase64ToUint8(b64);
@@ -7789,26 +7962,15 @@ const LiveMirrorEngine = {
       this.stream = new MediaStream(tracks);
 
       if (this.mode === "webm_live") {
-        this.publisher = new PpngLiveMp4Publisher({
-          sessionId: reusePrearmed ? reqSid : undefined,
-          skipProbe: reusePrearmed,
-          ext: "webm",
-          contentType: "video/webm",
-          onStats
-        });
+        this.publisher = this._createLivePublisher("webm", reqSid, reusePrearmed, 0, onStats);
         this.muxer = null;
         this.publisher.start();
       } else if (this.mode === "mp4") {
-        this.publisher = new PpngLiveMp4Publisher({
-          sessionId: reusePrearmed ? reqSid : undefined,
-          skipProbe: reusePrearmed,
-          burstFreeBytes: this.burstFree ? 1800000 : 0,
-          onStats
-        });
+        this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, this.burstFree ? 1800000 : 0, onStats);
         this.muxer = new Mp4HlsMuxer({
           targetSegSec: 0,
           onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
-          onSegment: emitSegWithTiming
+          onSegment: (seg) => emitSegWithTiming({ bytes: seg.bytes, isKey: true })
         });
         this.publisher.start();
       } else if (this.mode === "hls") {
@@ -7853,6 +8015,26 @@ const LiveMirrorEngine = {
     if (APP.activeSheet === "cast") renderCastSheet();
   },
 
+  _createLivePublisher(ext, reqSid, reusePrearmed, burstFreeBytes, onStats) {
+    if (this.usingHomeRelay && this._homeRelayToken && typeof WebSocket === "function") {
+      return new HomeVpsWsPublisher({
+        sessionId: reusePrearmed ? reqSid : undefined,
+        ext,
+        token: this._homeRelayToken,
+        burstFreeBytes,
+        onStats
+      });
+    }
+    return new PpngLiveMp4Publisher({
+      sessionId: reusePrearmed ? reqSid : undefined,
+      skipProbe: reusePrearmed,
+      ext,
+      contentType: ext === "webm" ? "video/webm" : "video/mp4",
+      burstFreeBytes,
+      onStats
+    });
+  },
+
   _startWebCodecsEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming) {
     const aTrack = aStream && aStream.getAudioTracks ? aStream.getAudioTracks()[0] : null;
     const wantAudio = Boolean(!this.noTvAudio && aTrack && typeof AudioEncoder === "function" && typeof MediaStreamTrackProcessor === "function");
@@ -7860,12 +8042,7 @@ const LiveMirrorEngine = {
     const audioSampleRate = (aSet && aSet.sampleRate) || 48000;
     const audioChannels = 1;
 
-    this.publisher = new PpngLiveMp4Publisher({
-      sessionId: reusePrearmed ? reqSid : undefined,
-      skipProbe: reusePrearmed,
-      burstFreeBytes: this.burstFree ? 1800000 : 0,
-      onStats
-    });
+    this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, this.burstFree ? 1800000 : 0, onStats);
     this.muxer = null;
     this._wcMuxer = new WebCodecsFmp4Muxer({ hasAudio: wantAudio, audioSampleRate });
     this._wcFrameIdx = 0;
@@ -7899,7 +8076,7 @@ const LiveMirrorEngine = {
         }
         const frag = mux.buildVideoFragment(data, chunk.timestamp, chunk.duration || durUsDefault, isKey);
         this.lastChunkTs = Date.now();
-        emitSegWithTiming({ bytes: frag });
+        emitSegWithTiming({ bytes: frag, isKey });
       },
       error: (err) => {
         if (!this.active) return;
@@ -7980,7 +8157,7 @@ const LiveMirrorEngine = {
             const batch = this._wcAudioBuf.splice(0, this._wcAudioBuf.length);
             const basePts = Math.max(0, batch[0].ptsUs - (this._wcAudioT0Us || 0));
             const frag = mux.buildAudioFragment(batch, basePts);
-            if (frag.byteLength) this.publisher.pushSegment({ bytes: frag });
+            if (frag.byteLength) this.publisher.pushSegment({ bytes: frag, isKey: false });
           }
         },
         error: () => {}
@@ -8066,7 +8243,7 @@ const LiveMirrorEngine = {
               this._webmHeaderPatched = true;
               this.publisher.setInit(patchWebmLiveDateUtc(u8));
             } else {
-              this.publisher.pushSegment({ bytes: u8 });
+              this.publisher.pushSegment({ bytes: u8, isKey: true });
             }
           } else if ((this.mode === "mp4" || this.mode === "hls") && this.muxer) {
             this.muxer.push(u8);
@@ -8609,11 +8786,11 @@ function renderCastSheet() {
 
         ${live.active ? `
           <div class="cast-telemetry" id="live-mirror-telemetry">
-            <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastSegIntervalMs > 0 ? ` · bloco ~${live.lastSegIntervalMs}ms` : ""}${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
+            <strong>Rede:</strong> ${live.usingHomeRelay ? "Casa VPS (10ms)" : "ppng.io"} · <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastSegIntervalMs > 0 ? ` · bloco ~${live.lastSegIntervalMs}ms` : ""}${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
           </div>
         ` : `
           <div class="cast-telemetry" style="font-size:12px;">
-            <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${playerStatus}
+            <strong>Rede:</strong> ${live.usingHomeRelay ? "Casa VPS (10ms)" : "ppng.io"} · <strong>Motor:</strong> ${live.getEngineLabel()} · <strong>Status:</strong> ${playerStatus}
           </div>
         `}
 
