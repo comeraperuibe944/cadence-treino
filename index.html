@@ -5917,6 +5917,7 @@ class PpngLiveMp4Publisher {
     this.probeServed = false;
     this.skipProbe = Boolean(opts.skipProbe);
     this._initEnqueued = false;
+    this._pullPending = false;
     this._loopRunning = false;
     this.ctrl = null;
     this.writerCtrl = null;
@@ -5942,6 +5943,7 @@ class PpngLiveMp4Publisher {
     this.active = false;
     this._loopRunning = false;
     this._initEnqueued = false;
+    this._pullPending = false;
     this.stateLabel = "Encerrado";
     if (this.ctrl) { try { this.ctrl.abort(); } catch (e) {} this.ctrl = null; }
     if (this.writerCtrl) { try { this.writerCtrl.close(); } catch (e) {} this.writerCtrl = null; }
@@ -5953,22 +5955,18 @@ class PpngLiveMp4Publisher {
 
   setInit(bytes) {
     if (!this.active) return;
-    this.initBytes = patchMp4InitDuration(bytes, 7200);
-    if (this.skipProbe && this.writerCtrl && !this._initEnqueued) {
+    this.initBytes = this.skipProbe ? bytes : patchMp4InitDuration(bytes, 7200);
+    if (this.skipProbe && this.writerCtrl && this._pullPending && !this._initEnqueued) {
       try {
         this.writerCtrl.enqueue(this.initBytes);
         this.bytesSent += this.initBytes.byteLength;
         this._initEnqueued = true;
-        while (this.pendingChunks.length) {
-          const c = this.pendingChunks.shift();
-          this.writerCtrl.enqueue(c);
-          this.bytesSent += c.byteLength;
-        }
+        this._pullPending = false;
         this._emitStats();
       } catch (e) {}
       return;
     }
-    if (this.firstSegBytes && !this._loopRunning) {
+    if (!this.skipProbe && this.firstSegBytes && !this._loopRunning) {
       this.stateLabel = "Pronto para TV (MP4)";
       this._emitStats();
       this._runLoop();
@@ -5994,21 +5992,17 @@ class PpngLiveMp4Publisher {
     }
 
     if (this.probeServed || this.skipProbe) {
-      if (this.writerCtrl && this._initEnqueued) {
+      if (this.writerCtrl && this._initEnqueued && this._pullPending) {
         try {
-          if (this.writerCtrl.desiredSize === null || this.writerCtrl.desiredSize > 0) {
-            this.writerCtrl.enqueue(seg.bytes);
-            this.bytesSent += seg.bytes.byteLength;
-            this._emitStats();
-            return;
-          }
-          // Backpressure active: keep only the freshest chunk so memory stays bounded
-          this.pendingChunks = [seg.bytes];
+          this.writerCtrl.enqueue(seg.bytes);
+          this._pullPending = false;
+          this.bytesSent += seg.bytes.byteLength;
+          this._emitStats();
           return;
         } catch (e) {}
       }
-      this.pendingChunks.push(seg.bytes);
-      while (this.pendingChunks.length > 2) this.pendingChunks.shift();
+      // Keep only the freshest keyframe-aligned chunk so TV starts right on the live edge
+      this.pendingChunks = [seg.bytes];
     }
     this._emitStats();
   }
@@ -6080,41 +6074,44 @@ class PpngLiveMp4Publisher {
         const ctrl = new AbortController();
         this.ctrl = ctrl;
         this._initEnqueued = false;
+        this._pullPending = false;
         try {
           const self = this;
           const stream = new ReadableStream({
             start(controller) {
               self._initEnqueued = false;
+              self._pullPending = false;
               self.writerCtrl = controller;
-              if (self.initBytes) {
-                controller.enqueue(self.initBytes);
-                self.bytesSent += self.initBytes.byteLength;
-                self._initEnqueued = true;
-                if (self.recentSegs.length) {
-                  const latest = self.recentSegs[self.recentSegs.length - 1];
-                  controller.enqueue(latest);
-                  self.bytesSent += latest.byteLength;
-                }
-                while (self.pendingChunks.length) {
-                  const c = self.pendingChunks.shift();
-                  controller.enqueue(c);
-                  self.bytesSent += c.byteLength;
-                }
-              }
             },
             pull(controller) {
-              if (self._initEnqueued && self.pendingChunks.length > 0) {
+              if (!self._initEnqueued) {
+                if (self.initBytes) {
+                  controller.enqueue(self.initBytes);
+                  self.bytesSent += self.initBytes.byteLength;
+                  self._initEnqueued = true;
+                  self._pullPending = false;
+                  self._emitStats();
+                } else {
+                  self._pullPending = true;
+                }
+                return;
+              }
+              if (self.pendingChunks.length > 0) {
                 const c = self.pendingChunks.shift();
                 controller.enqueue(c);
                 self.bytesSent += c.byteLength;
+                self._pullPending = false;
                 self._emitStats();
+              } else {
+                self._pullPending = true;
               }
             },
             cancel() {
               self.writerCtrl = null;
               self._initEnqueued = false;
+              self._pullPending = false;
             }
-          });
+          }, { highWaterMark: 0 });
           const res = await this.fetchImpl(this.playlistUrl, {
             method: "POST",
             headers: { "Content-Type": "video/mp4" },
@@ -6126,6 +6123,7 @@ class PpngLiveMp4Publisher {
           const text = res && typeof res.text === "function" ? await res.text() : "";
           this.writerCtrl = null;
           this._initEnqueued = false;
+          this._pullPending = false;
           if (!this.active) break;
           if (res && res.ok && !text.includes("[ERROR]")) {
             this.tvFetches++;
@@ -6391,7 +6389,7 @@ const DomCanvasPainter = {
         this.dirty = false;
         this.refreshUiCanvas();
       }
-    }, 100);
+    }, 50);
   },
 
   stop() {
@@ -6909,9 +6907,9 @@ function decodeBase64ToUint8(b64) {
 }
 
 const LIVE_MIRROR_PRESETS = {
-  low:      { maxDim: 640,  fps: 10, bps: 400000,  label: "Leve (640p · 10 fps)" },
-  balanced: { maxDim: 854,  fps: 12, bps: 650000,  label: "Estável (854p · 12 fps)" },
-  high:     { maxDim: 1080, fps: 15, bps: 1100000, label: "Alto (1080p · 15 fps)" }
+  low:      { maxDim: 640,  fps: 12, bps: 550000,  kfMs: 300, label: "Leve (640p · 12 fps)" },
+  balanced: { maxDim: 854,  fps: 15, bps: 950000,  kfMs: 250, label: "Estável (854p · 15 fps)" },
+  high:     { maxDim: 1080, fps: 20, bps: 1600000, kfMs: 250, label: "Alto (1080p · 20 fps)" }
 };
 
 const LiveMirrorEngine = {
@@ -6928,6 +6926,7 @@ const LiveMirrorEngine = {
   _playedOnceAfterConnect: false,
   _autoPlayUntilTs: 0,
   _autoPlayWatchdogId: null,
+  _videoTrack: null,
   presetKey: "balanced",
   protocol: "mp4",
   muteLocal: true,
@@ -6942,6 +6941,8 @@ const LiveMirrorEngine = {
   muxer: null,
   publisher: null,
   lastChunkTs: 0,
+  lastSegTs: 0,
+  lastSegIntervalMs: 0,
   ready: false,
   videoMetaReady: false,
   videoError: "",
@@ -7011,8 +7012,9 @@ const LiveMirrorEngine = {
     if (tel && this.active) {
       const kb = (this.bytesSent / 1024).toFixed(0);
       const playerStatus = getLivePlayerStatusLabel(this);
+      const kfHtml = this.lastSegIntervalMs > 0 ? ` · bloco ~${this.lastSegIntervalMs}ms` : "";
       const errHtml = this.lastError ? ` · <span style="color:var(--danger);">${this.lastError}</span>` : "";
-      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${errHtml}`;
+      tel.innerHTML = `<strong>Status:</strong> ${this.stateLabel} · <strong>${this.segmentsReady}</strong> blocos · <strong>${kb} KB</strong> enviados · <strong>${this.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${kfHtml}${errHtml}`;
     }
     applyCastUi();
   },
@@ -7136,7 +7138,25 @@ const LiveMirrorEngine = {
     DomCanvasPainter.start(cw, ch);
     renderLiveMirrorFrame(this.canvas, this.ctx);
 
-    const vStream = this.canvas.captureStream(preset.fps);
+    let vStream = null;
+    this._videoTrack = null;
+    try {
+      vStream = this.canvas.captureStream(0);
+      const vt = vStream && vStream.getVideoTracks ? vStream.getVideoTracks()[0] : null;
+      if (vt && typeof vt.requestFrame === "function") {
+        this._videoTrack = vt;
+        try { vt.requestFrame(); } catch (e) {}
+      } else {
+        try { vStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        vStream = null;
+      }
+    } catch (e) {
+      vStream = null;
+      this._videoTrack = null;
+    }
+    if (!vStream) {
+      vStream = this.canvas.captureStream(preset.fps);
+    }
     const aStream = SoundEngine.getMirrorAudioStream();
     SoundEngine.setLocalMute(this.muteLocal);
 
@@ -7162,6 +7182,8 @@ const LiveMirrorEngine = {
     this.lastError = "";
     this.lastCastMsg = "";
     this.lastChunkTs = Date.now();
+    this.lastSegTs = 0;
+    this.lastSegIntervalMs = 0;
     this.stateLabel = reusePrearmed ? "Transmitindo na TV…" : "Preparando 1º bloco…";
 
     const onStats = (s) => {
@@ -7180,6 +7202,13 @@ const LiveMirrorEngine = {
       if (becameReady && APP.activeSheet === "cast") renderCastSheet();
     };
 
+    const emitSegWithTiming = (seg) => {
+      const now = Date.now();
+      if (this.lastSegTs > 0) this.lastSegIntervalMs = now - this.lastSegTs;
+      this.lastSegTs = now;
+      if (this.publisher) this.publisher.pushSegment(seg);
+    };
+
     if (this.mode === "mp4") {
       this.publisher = new PpngLiveMp4Publisher({
         sessionId: reusePrearmed ? reqSid : undefined,
@@ -7189,7 +7218,7 @@ const LiveMirrorEngine = {
       this.muxer = new Mp4HlsMuxer({
         targetSegSec: 0,
         onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
-        onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
+        onSegment: emitSegWithTiming
       });
       this.publisher.start();
     } else if (this.mode === "hls") {
@@ -7197,7 +7226,7 @@ const LiveMirrorEngine = {
       this.muxer = new Mp4HlsMuxer({
         targetSegSec: 2.8,
         onInitReady: (initBytes) => { if (this.publisher) this.publisher.setInit(initBytes); },
-        onSegment: (seg) => { if (this.publisher) this.publisher.pushSegment(seg); }
+        onSegment: emitSegWithTiming
       });
       this.publisher.start();
     } else {
@@ -7206,10 +7235,16 @@ const LiveMirrorEngine = {
       this.publisher.start();
     }
 
-    this._startRecorder(preset.bps);
-    const intervalMs = Math.max(50, Math.round(1000 / preset.fps));
+    const kfMs = preset.kfMs || 250;
+    this._startRecorder(preset.bps, kfMs);
+    const intervalMs = Math.max(40, Math.round(1000 / preset.fps));
     this.drawTimerId = setInterval(() => {
-      if (this.active && this.ctx) renderLiveMirrorFrame(this.canvas, this.ctx);
+      if (this.active && this.ctx) {
+        renderLiveMirrorFrame(this.canvas, this.ctx);
+        if (this._videoTrack && typeof this._videoTrack.requestFrame === "function") {
+          try { this._videoTrack.requestFrame(); } catch (e) {}
+        }
+      }
     }, intervalMs);
 
     this.watchdogId = setInterval(() => {
@@ -7218,7 +7253,7 @@ const LiveMirrorEngine = {
         this.lastChunkTs = Date.now();
         this.errors++;
         this.stateLabel = "Recuperando captura…";
-        this._restartRecorder(preset.bps);
+        this._restartRecorder(preset.bps, kfMs);
       }
     }, 3000);
 
@@ -7227,13 +7262,23 @@ const LiveMirrorEngine = {
     if (APP.activeSheet === "cast") renderCastSheet();
   },
 
-  _startRecorder(bps) {
+  _startRecorder(bps, kfMs = 250) {
     try {
-      const rec = new MediaRecorder(this.stream, {
-        mimeType: this.mimeType,
-        videoBitsPerSecond: bps,
-        audioBitsPerSecond: 64000
-      });
+      let rec = null;
+      try {
+        rec = new MediaRecorder(this.stream, {
+          mimeType: this.mimeType,
+          videoBitsPerSecond: bps,
+          audioBitsPerSecond: 64000,
+          videoKeyFrameIntervalDuration: kfMs
+        });
+      } catch (e) {
+        rec = new MediaRecorder(this.stream, {
+          mimeType: this.mimeType,
+          videoBitsPerSecond: bps,
+          audioBitsPerSecond: 64000
+        });
+      }
       rec.ondataavailable = async (ev) => {
         if (!this.active || !ev.data || ev.data.size === 0) return;
         this.lastChunkTs = Date.now();
@@ -7251,7 +7296,7 @@ const LiveMirrorEngine = {
       rec.onerror = () => {
         if (!this.active) return;
         this.errors++;
-        this._restartRecorder(bps);
+        this._restartRecorder(bps, kfMs);
       };
       rec.start(100);
       this.recorder = rec;
@@ -7263,12 +7308,12 @@ const LiveMirrorEngine = {
     }
   },
 
-  _restartRecorder(bps) {
+  _restartRecorder(bps, kfMs = 250) {
     if (this.recorder) {
       try { if (this.recorder.state !== "inactive") this.recorder.stop(); } catch (e) {}
       this.recorder = null;
     }
-    if (this.active && this.stream) this._startRecorder(bps);
+    if (this.active && this.stream) this._startRecorder(bps, kfMs);
   },
 
   stop(opts = {}) {
@@ -7290,6 +7335,9 @@ const LiveMirrorEngine = {
     this._autoPlayUntilTs = 0;
     clearInterval(this._autoPlayWatchdogId);
     this._autoPlayWatchdogId = null;
+    this._videoTrack = null;
+    this.lastSegTs = 0;
+    this.lastSegIntervalMs = 0;
     this.active = false;
     this.tvConnected = false;
     this.ready = false;
@@ -7751,7 +7799,7 @@ function renderCastSheet() {
 
         ${live.active ? `
           <div class="cast-telemetry" id="live-mirror-telemetry">
-            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> enviados · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
+            <strong>Status:</strong> ${live.stateLabel} · <strong>${live.segmentsReady}</strong> blocos · <strong>${(live.bytesSent / 1024).toFixed(0)} KB</strong> enviados · <strong>${live.tvFetches}</strong> leituras · <strong>${playerStatus}</strong>${live.lastSegIntervalMs > 0 ? ` · bloco ~${live.lastSegIntervalMs}ms` : ""}${live.lastError ? ` · <span style="color:var(--danger);">${live.lastError}</span>` : ""}
           </div>
         ` : `
           <div class="cast-telemetry" style="font-size:12px;">
