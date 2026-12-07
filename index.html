@@ -7060,7 +7060,22 @@ const DomCanvasPainter = {
       this._range = document.createRange();
     }
 
-    const mark = () => { this.dirty = true; };
+    const mark = (mutations) => {
+      if (Array.isArray(mutations)) {
+        let relevant = false;
+        for (let i = 0; i < mutations.length; i++) {
+          const t = mutations[i].target;
+          const el = t && (t.nodeType === 1 ? t : t.parentElement);
+          if (el && el.closest && (el.closest("#live-mirror-pill") || el.closest("#live-mirror-telemetry"))) {
+            continue;
+          }
+          relevant = true;
+          break;
+        }
+        if (!relevant) return;
+      }
+      this.dirty = true;
+    };
     const onPointerDown = (ev) => {
       this.dirty = true;
       if (ev && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
@@ -7093,7 +7108,7 @@ const DomCanvasPainter = {
         this.dirty = false;
         this.refreshUiCanvas();
       }
-    }, 50);
+    }, 150);
   },
 
   stop() {
@@ -7648,9 +7663,9 @@ function decodeBase64ToUint8(b64) {
 }
 
 const LIVE_MIRROR_PRESETS = {
-  low:      { maxDim: 640,  fps: 12, bps: 550000,  kfMs: 300, label: "Leve (640p · 12 fps)" },
-  balanced: { maxDim: 854,  fps: 15, bps: 950000,  kfMs: 250, label: "Estável (854p · 15 fps)" },
-  high:     { maxDim: 1080, fps: 20, bps: 1600000, kfMs: 250, label: "Alto (1080p · 20 fps)" }
+  low:      { maxDim: 540,  fps: 10, bps: 450000,  kfMs: 300, label: "Leve (540p · 10 fps)" },
+  balanced: { maxDim: 720,  fps: 12, bps: 750000,  kfMs: 250, label: "Estável (720p · 12 fps)" },
+  high:     { maxDim: 1080, fps: 18, bps: 1400000, kfMs: 250, label: "Alto (1080p · 18 fps)" }
 };
 
 const LiveMirrorEngine = {
@@ -7670,17 +7685,19 @@ const LiveMirrorEngine = {
   _videoTrack: null,
   usingHomeRelay: false,
   _homeRelayToken: "",
-  engineMode: "webcodecs",
+  engineMode: "webm_live",
   burstFree: false,
   _burstFreeUserSet: false,
   catchUpRate: true,
   _catchUpDone: false,
   _catchUpTimer: null,
+  _lastUiUpdateTs: 0,
   noTvAudio: false,
   showDelayClock: false,
   _wcVerifiedCfg: null,
   _wcVp8Cfg: null,
   _wcVp8Supported: null,
+  _wcOpusSupported: null,
   _wcActiveLabel: "",
   _wcProbeDone: false,
   _wcSupported: null,
@@ -7804,6 +7821,21 @@ const LiveMirrorEngine = {
       } catch (e) {}
     }
 
+    this._wcOpusSupported = false;
+    if (typeof AudioEncoder === "function" && typeof AudioEncoder.isConfigSupported === "function") {
+      try {
+        const aRes = await AudioEncoder.isConfigSupported({
+          codec: "opus",
+          sampleRate: 48000,
+          numberOfChannels: 1,
+          bitrate: 48000
+        });
+        this._wcOpusSupported = Boolean(aRes && aRes.supported);
+      } catch (e) {
+        this._wcOpusSupported = false;
+      }
+    }
+
     this._wcProbeDone = true;
     return this._wcSupported;
   },
@@ -7865,7 +7897,10 @@ const LiveMirrorEngine = {
     return false;
   },
 
-  updateUi() {
+  updateUi(force = false) {
+    const now = Date.now();
+    if (!force && this.active && now - (this._lastUiUpdateTs || 0) < 400) return;
+    this._lastUiUpdateTs = now;
     const pill = document.getElementById("live-mirror-pill");
     const pillTxt = document.getElementById("live-mirror-pill-txt");
     if (pill) pill.classList.toggle("open", Boolean(this.active));
@@ -7908,7 +7943,6 @@ const LiveMirrorEngine = {
       if (j && j.ok && j.token) {
         this.usingHomeRelay = true;
         this._homeRelayToken = j.token;
-        if (!this._burstFreeUserSet) this.burstFree = true;
         return true;
       }
     } catch (e) {
@@ -8152,7 +8186,7 @@ const LiveMirrorEngine = {
       if (becameReady && !reusePrearmed) {
         armLiveVideoElement(this.getStreamUrl());
       }
-      this.updateUi();
+      this.updateUi(becameReady);
       if (becameReady && APP.activeSheet === "cast") renderCastSheet();
     };
 
@@ -8215,7 +8249,7 @@ const LiveMirrorEngine = {
     }
 
     acquireCastWakeLock();
-    this.updateUi();
+    this.updateUi(true);
     if (APP.activeSheet === "cast") renderCastSheet();
   },
 
@@ -8468,7 +8502,7 @@ const LiveMirrorEngine = {
 
   _startWebCodecsWebmEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming) {
     const aTrack = aStream && aStream.getAudioTracks ? aStream.getAudioTracks()[0] : null;
-    const wantAudio = Boolean(!this.noTvAudio && aTrack && typeof AudioEncoder === "function" && typeof MediaStreamTrackProcessor === "function");
+    const wantAudio = Boolean(!this.noTvAudio && aTrack && typeof AudioEncoder === "function" && typeof MediaStreamTrackProcessor === "function" && this._wcOpusSupported === true);
     const aSet = wantAudio && typeof aTrack.getSettings === "function" ? aTrack.getSettings() : {};
     const audioSampleRate = (aSet && aSet.sampleRate) || 48000;
     const audioChannels = 1;
@@ -9167,6 +9201,12 @@ function handleInstantLiveCastClick(opts = {}) {
     return;
   }
 
+  if (!LiveMirrorEngine.active && LiveMirrorEngine.prearming && !tvLinkActive) {
+    LiveMirrorEngine.lastCastMsg = "Pré-aquecendo TV (1s)… toque em 'Escolher TV' assim que ficar pronto.";
+    openCastSheet();
+    return;
+  }
+
   if (!LiveMirrorEngine.active) {
     LiveMirrorEngine.start();
   }
@@ -9316,8 +9356,8 @@ function renderCastSheet() {
           <div>
             <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-engine">Motor de streaming</label>
             <select id="live-mirror-engine" style="width:100%;" onchange="setLiveMirrorEngine(this.value)" ${live.active ? "disabled" : ""}>
-              <option value="webcodecs" ${live.engineMode === "webcodecs" ? "selected" : ""}>WebCodecs H264 (66ms · Padrão)</option>
-              <option value="webm_live" ${live.engineMode === "webm_live" ? "selected" : ""}>WebCodecs VP8 Live WebM (kLive · 66ms)</option>
+              <option value="webm_live" ${live.engineMode === "webm_live" ? "selected" : ""}>WebCodecs VP8 Live WebM (67ms · Padrão)</option>
+              <option value="webcodecs" ${live.engineMode === "webcodecs" ? "selected" : ""}>WebCodecs H264 fMP4 (67ms)</option>
               <option value="mp4_mr" ${live.engineMode === "mp4_mr" ? "selected" : ""}>MediaRecorder MP4 (Estável)</option>
             </select>
           </div>
@@ -9337,7 +9377,7 @@ function renderCastSheet() {
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" ${live.burstFree ? "checked" : ""} ${live.active || live.engineMode === "webm_live" ? "disabled" : ""} onchange="toggleLiveMirrorBurstFree(this.checked)">
-          <span>Burst anti-buffer (${live.usingHomeRelay ? "free 1.2 MB · VPS" : "free 1.8 MB"})</span>
+          <span>Burst anti-buffer (experimental)</span>
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" ${live.catchUpRate ? "checked" : ""} ${live.active ? "disabled" : ""} onchange="toggleLiveMirrorCatchUp(this.checked)">
