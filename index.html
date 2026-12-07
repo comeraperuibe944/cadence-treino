@@ -5942,6 +5942,127 @@ function readEbmlVint(u8, off) {
   return { val, len, unknown: allOnes };
 }
 
+function encodeEbmlUint(val) {
+  let n = Math.max(0, Math.floor(val));
+  if (n === 0) return new Uint8Array([0]);
+  const bytes = [];
+  while (n > 0) {
+    bytes.unshift(n & 0xff);
+    n = Math.floor(n / 256);
+  }
+  return new Uint8Array(bytes);
+}
+
+class WebCodecsWebmMuxer {
+  constructor(opts = {}) {
+    this.hasAudio = Boolean(opts.hasAudio);
+    this.audioSampleRate = opts.audioSampleRate || 48000;
+    this.audioChannels = opts.audioChannels || 1;
+  }
+
+  static _el(idBytes, bodyBytes) {
+    const id = idBytes instanceof Uint8Array ? idBytes : new Uint8Array(idBytes);
+    const body = bodyBytes instanceof Uint8Array ? bodyBytes : new Uint8Array(bodyBytes);
+    const sz = encodeEbmlVint(body.byteLength);
+    return concatUint8([id, sz, body]);
+  }
+
+  static _str(idBytes, str) {
+    const b = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) b[i] = str.charCodeAt(i) & 0x7f;
+    return WebCodecsWebmMuxer._el(idBytes, b);
+  }
+
+  buildInit({ width, height, hasAudio, audioSampleRate, audioChannels }) {
+    const el = WebCodecsWebmMuxer._el;
+    const str = WebCodecsWebmMuxer._str;
+    this.hasAudio = Boolean(hasAudio);
+    const sr = audioSampleRate || this.audioSampleRate || 48000;
+    const ch = audioChannels || this.audioChannels || 1;
+
+    const ebmlHeader = el([0x1a, 0x45, 0xdf, 0xa3], concatUint8([
+      el([0x42, 0x86], [1]),
+      el([0x42, 0xf7], [1]),
+      el([0x42, 0xf2], [4]),
+      el([0x42, 0xf3], [8]),
+      str([0x42, 0x82], "webm"),
+      el([0x42, 0x87], [2]),
+      el([0x42, 0x85], [2])
+    ]));
+
+    const dateUtc = new Uint8Array(8);
+    const dvDate = new DataView(dateUtc.buffer);
+    const diffMs = Math.floor(Date.now() - 978307200000);
+    if (typeof BigInt === "function" && typeof dvDate.setBigInt64 === "function") {
+      dvDate.setBigInt64(0, BigInt(diffMs) * 1000000n, false);
+    }
+
+    // No Duration element in Info -> triggers Chromium FFmpegDemuxer kLive mode
+    const info = el([0x15, 0x49, 0xa9, 0x66], concatUint8([
+      el([0x2a, 0xd7, 0xb1], [0x0f, 0x42, 0x40]), // TimecodeScale = 1,000,000 ns (1ms)
+      el([0x44, 0x61], dateUtc),                  // DateUTC
+      str([0x4d, 0x80], "cadence"),
+      str([0x57, 0x41], "cadence")
+    ]));
+
+    const videoTrack = el([0xae], concatUint8([
+      el([0xd7], [1]),
+      el([0x73, 0xc5], [1]),
+      el([0x83], [1]),
+      el([0x9c], [0]),
+      str([0x86], "V_VP8"),
+      el([0xe0], concatUint8([
+        el([0xb0], encodeEbmlUint(width)),
+        el([0xba], encodeEbmlUint(height))
+      ]))
+    ]));
+
+    const trackParts = [videoTrack];
+    if (this.hasAudio) {
+      const opusHead = new Uint8Array(19);
+      const ohStr = "OpusHead";
+      for (let i = 0; i < 8; i++) opusHead[i] = ohStr.charCodeAt(i);
+      const ohDv = new DataView(opusHead.buffer);
+      opusHead[8] = 1;
+      opusHead[9] = ch;
+      ohDv.setUint16(10, 312, true);
+      ohDv.setUint32(12, sr, true);
+      ohDv.setInt16(16, 0, true);
+      opusHead[18] = 0;
+
+      const srFloat = new Uint8Array(4);
+      new DataView(srFloat.buffer).setFloat32(0, sr, false);
+
+      trackParts.push(el([0xae], concatUint8([
+        el([0xd7], [2]),
+        el([0x73, 0xc5], [2]),
+        el([0x83], [2]),
+        el([0x9c], [0]),
+        str([0x86], "A_OPUS"),
+        el([0x56, 0xaa], [0x63, 0x2e, 0xa0]),       // CodecDelay 6.5ms
+        el([0x56, 0xbb], [0x04, 0xc4, 0xb4, 0x00]), // SeekPreRoll 80ms
+        el([0x63, 0xa2], opusHead),
+        el([0xe1], concatUint8([
+          el([0xb5], srFloat),
+          el([0x9f], [ch])
+        ]))
+      ])));
+    }
+
+    const tracks = el([0x16, 0x54, 0xae, 0x6b], concatUint8(trackParts));
+    const segOpen = new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+    return concatUint8([ebmlHeader, segOpen, info, tracks]);
+  }
+
+  buildCluster(trackNum, data, ptsMs, isKey) {
+    const el = WebCodecsWebmMuxer._el;
+    const tcEl = el([0xe7], encodeEbmlUint(Math.max(0, Math.round(ptsMs))));
+    const sbHdr = new Uint8Array([0x80 | (trackNum & 0x7f), 0x00, 0x00, isKey ? 0x80 : 0x00]);
+    const sbEl = el([0xa3], concatUint8([sbHdr, data]));
+    return el([0x1f, 0x43, 0xb6, 0x75], concatUint8([tcEl, sbEl]));
+  }
+}
+
 function encodeEbmlVint(val, forceLen = 0) {
   let len = forceLen || 1;
   if (!forceLen) {
@@ -7551,9 +7672,16 @@ const LiveMirrorEngine = {
   _homeRelayToken: "",
   engineMode: "webcodecs",
   burstFree: false,
+  _burstFreeUserSet: false,
+  catchUpRate: true,
+  _catchUpDone: false,
+  _catchUpTimer: null,
   noTvAudio: false,
   showDelayClock: false,
   _wcVerifiedCfg: null,
+  _wcVp8Cfg: null,
+  _wcVp8Supported: null,
+  _wcActiveLabel: "",
   _wcProbeDone: false,
   _wcSupported: null,
   _rearmOnDisconnect: false,
@@ -7615,49 +7743,69 @@ const LiveMirrorEngine = {
   async probeWebCodecs(cw, ch, preset) {
     if (!this.isWebCodecsSupported() || typeof VideoEncoder.isConfigSupported !== "function") {
       this._wcSupported = this.isWebCodecsSupported();
+      this._wcVp8Supported = this.isWebCodecsSupported();
       this._wcProbeDone = true;
       return this._wcSupported;
     }
     const p = preset || LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
     const dims = (cw && ch) ? { cw, ch } : this._getTargetDims(p);
-    const codecs = ["avc1.42E01E", "avc1.42001f", "avc1.4d401f"];
-    const attempts = [];
-    for (const codec of codecs) {
-      attempts.push({
-        codec,
-        width: dims.cw,
-        height: dims.ch,
-        bitrate: p.bps,
-        framerate: p.fps,
-        latencyMode: "realtime",
-        avc: { format: "avc" }
-      });
-    }
-    for (const codec of codecs) {
-      attempts.push({
-        codec,
-        width: dims.cw,
-        height: dims.ch,
-        bitrate: p.bps,
-        framerate: p.fps,
-        avc: { format: "avc" }
-      });
-    }
-    for (const cfg of attempts) {
+    const hwCodecs = ["avc1.42001f", "avc1.420028", "avc1.4d401f", "avc1.64001f", "avc1.42E01E"];
+    const swCodecs = ["avc1.42001f", "avc1.420028", "avc1.42E01E"];
+    const h264Attempts = [];
+    const pushH264 = (codecs, hwMode, useRealtime, label) => {
+      for (const codec of codecs) {
+        const cfg = {
+          codec,
+          width: dims.cw,
+          height: dims.ch,
+          bitrate: p.bps,
+          framerate: p.fps,
+          hardwareAcceleration: hwMode,
+          avc: { format: "avc" }
+        };
+        if (useRealtime) cfg.latencyMode = "realtime";
+        h264Attempts.push({ cfg, label });
+      }
+    };
+    pushH264(hwCodecs, "prefer-hardware", true, "WebCodecs H264 HW");
+    pushH264(hwCodecs, "prefer-hardware", false, "WebCodecs H264 HW");
+    pushH264(swCodecs, "prefer-software", true, "WebCodecs H264 SW");
+    pushH264(swCodecs, "prefer-software", false, "WebCodecs H264 SW");
+
+    this._wcVerifiedCfg = null;
+    this._wcSupported = false;
+    this._wcActiveLabel = "";
+    for (const item of h264Attempts) {
       try {
-        const res = await VideoEncoder.isConfigSupported(cfg);
+        const res = await VideoEncoder.isConfigSupported(item.cfg);
         if (res && res.supported) {
-          this._wcVerifiedCfg = Object.assign({}, cfg);
+          this._wcVerifiedCfg = Object.assign({}, item.cfg);
           this._wcSupported = true;
-          this._wcProbeDone = true;
-          return true;
+          this._wcActiveLabel = item.label;
+          break;
         }
       } catch (e) {}
     }
-    this._wcVerifiedCfg = null;
-    this._wcSupported = false;
+
+    this._wcVp8Cfg = null;
+    this._wcVp8Supported = false;
+    const vp8Attempts = [
+      { codec: "vp8", width: dims.cw, height: dims.ch, bitrate: p.bps, framerate: p.fps, latencyMode: "realtime" },
+      { codec: "vp8", width: dims.cw, height: dims.ch, bitrate: p.bps, framerate: p.fps }
+    ];
+    for (const vcfg of vp8Attempts) {
+      try {
+        const res = await VideoEncoder.isConfigSupported(vcfg);
+        if (res && res.supported) {
+          this._wcVp8Cfg = Object.assign({}, vcfg);
+          this._wcVp8Supported = true;
+          break;
+        }
+      } catch (e) {}
+    }
+
     this._wcProbeDone = true;
-    return false;
+    return this._wcSupported;
   },
 
   getEffectiveEngine() {
@@ -7669,8 +7817,10 @@ const LiveMirrorEngine = {
 
   getEngineLabel(mode) {
     const m = mode || this.getEffectiveEngine();
-    if (m === "webcodecs") return "WebCodecs 66ms";
-    if (m === "webm_live") return "WebM DateUTC";
+    if (m === "webcodecs") return this._wcActiveLabel || "WebCodecs H264 66ms";
+    if (m === "webm_live") {
+      return (this.isWebCodecsSupported() && this._wcVp8Supported !== false) ? "WebCodecs VP8 Live" : "WebM DateUTC";
+    }
     return "MediaRecorder MP4";
   },
 
@@ -7758,6 +7908,7 @@ const LiveMirrorEngine = {
       if (j && j.ok && j.token) {
         this.usingHomeRelay = true;
         this._homeRelayToken = j.token;
+        if (!this._burstFreeUserSet) this.burstFree = true;
         return true;
       }
     } catch (e) {
@@ -7825,7 +7976,7 @@ const LiveMirrorEngine = {
       this.prearming = false;
       return;
     }
-    if (isWebm && this.pickFormat(true).mode !== "webm") {
+    if (isWebm && !(this.isWebCodecsSupported() && this._wcVp8Supported !== false) && this.pickFormat(true).mode !== "webm") {
       this.prearming = false;
       return;
     }
@@ -7908,10 +8059,15 @@ const LiveMirrorEngine = {
     if (APP.cast && APP.cast.connected) stopBrowserCast();
 
     let effEngine = this.getEffectiveEngine();
+    let useWcWebm = false;
     let fmt = { mode: effEngine, mimeType: "" };
     if (effEngine === "webm_live") {
-      fmt = this.pickFormat(true);
-      if (fmt.mode !== "webm") effEngine = "mp4_mr";
+      if (this.isWebCodecsSupported() && this._wcVp8Supported !== false) {
+        useWcWebm = true;
+      } else {
+        fmt = this.pickFormat(true);
+        if (fmt.mode !== "webm") effEngine = "mp4_mr";
+      }
     }
     if (effEngine === "mp4_mr") {
       fmt = this.pickFormat(false);
@@ -7941,6 +8097,9 @@ const LiveMirrorEngine = {
     this._autoPlayUntilTs = 0;
     clearInterval(this._autoPlayWatchdogId);
     this._autoPlayWatchdogId = null;
+    this._catchUpDone = false;
+    clearTimeout(this._catchUpTimer);
+    this._catchUpTimer = null;
     this.protocol = effEngine === "webm_live" ? "webm" : "mp4";
 
     const preset = LIVE_MIRROR_PRESETS[this.presetKey] || LIVE_MIRROR_PRESETS.balanced;
@@ -7960,7 +8119,7 @@ const LiveMirrorEngine = {
 
     this.active = true;
     this.tvConnected = isRemoteConnectedOrConnecting(getTvLiveVideoEl());
-    this.mode = effEngine === "webcodecs" ? "webcodecs" : (effEngine === "webm_live" ? "webm_live" : fmt.mode);
+    this.mode = effEngine === "webcodecs" ? "webcodecs" : (useWcWebm ? "webm_wc" : (effEngine === "webm_live" ? "webm_live" : fmt.mode));
     this.mimeType = fmt.mimeType || "";
     this.ready = reusePrearmed;
     if (!reusePrearmed) {
@@ -8019,15 +8178,30 @@ const LiveMirrorEngine = {
         this.mode = fmt.mode;
         this.mimeType = fmt.mimeType;
       }
+    } else if (this.mode === "webm_wc") {
+      try {
+        this._startWebCodecsWebmEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming);
+      } catch (e) {
+        this._stopWebCodecs();
+        this._wcVp8Supported = false;
+        fmt = this.pickFormat(true);
+        if (fmt.mode !== "webm") {
+          this.stop();
+          return;
+        }
+        this.mode = "webm_live";
+        this.mimeType = fmt.mimeType;
+      }
     }
 
-    if (this.mode !== "webcodecs") {
+    if (this.mode !== "webcodecs" && this.mode !== "webm_wc") {
       if (!this.publisher) {
+        const burstSz = this.burstFree ? (this.usingHomeRelay ? 1200000 : 1800000) : 0;
         if (this.mode === "webm_live") {
           this.publisher = this._createLivePublisher("webm", reqSid, reusePrearmed, 0, onStats);
           this.publisher.start();
         } else if (this.mode === "mp4") {
-          this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, this.burstFree ? 1800000 : 0, onStats);
+          this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, burstSz, onStats);
           this.publisher.start();
         } else if (this.mode === "hls") {
           this.publisher = new PpngHlsPublisher({ onStats });
@@ -8112,22 +8286,33 @@ const LiveMirrorEngine = {
     }, 3000);
   },
 
-  _fallbackWebCodecsToMediaRecorder(preset, aStream, emitSegWithTiming) {
+  _fallbackWebCodecsToMediaRecorder(preset, aStream, emitSegWithTiming, preferWebm = false) {
     if (!this.active) return;
     clearInterval(this.drawTimerId);
     clearInterval(this.watchdogId);
     this.drawTimerId = null;
     this.watchdogId = null;
     this._stopWebCodecs();
-    this._wcSupported = false;
-    this.engineMode = "mp4_mr";
-    const fmt = this.pickFormat(false);
-    if (fmt.mode !== "mp4") {
-      this.stop();
-      return;
+    if (preferWebm) {
+      this._wcVp8Supported = false;
+      const fmt = this.pickFormat(true);
+      if (fmt.mode !== "webm") {
+        this.stop();
+        return;
+      }
+      this.stateLabel = "Alternando para MediaRecorder WebM…";
+      this._startMediaRecorderPipeline(preset, { mode: "webm_live", mimeType: fmt.mimeType }, aStream, emitSegWithTiming);
+    } else {
+      this._wcSupported = false;
+      this.engineMode = "mp4_mr";
+      const fmt = this.pickFormat(false);
+      if (fmt.mode !== "mp4") {
+        this.stop();
+        return;
+      }
+      this.stateLabel = "Alternando para MediaRecorder MP4…";
+      this._startMediaRecorderPipeline(preset, fmt, aStream, emitSegWithTiming);
     }
-    this.stateLabel = "Alternando para MediaRecorder MP4…";
-    this._startMediaRecorderPipeline(preset, fmt, aStream, emitSegWithTiming);
     this.updateUi();
     if (APP.activeSheet === "cast") renderCastSheet();
   },
@@ -8158,8 +8343,9 @@ const LiveMirrorEngine = {
     const aSet = wantAudio && typeof aTrack.getSettings === "function" ? aTrack.getSettings() : {};
     const audioSampleRate = (aSet && aSet.sampleRate) || 48000;
     const audioChannels = 1;
+    const burstSz = this.burstFree ? (this.usingHomeRelay ? 1200000 : 1800000) : 0;
 
-    this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, this.burstFree ? 1800000 : 0, onStats);
+    this.publisher = this._createLivePublisher("mp4", reqSid, reusePrearmed, burstSz, onStats);
     this.muxer = null;
     this._wcMuxer = new WebCodecsFmp4Muxer({ hasAudio: wantAudio, audioSampleRate });
     this._wcFrameIdx = 0;
@@ -8171,54 +8357,87 @@ const LiveMirrorEngine = {
 
     const mux = this._wcMuxer;
     const durUsDefault = Math.round(1000000 / (preset.fps || 15));
+    const kfFrames = Math.max(1, Math.round((preset.fps || 15) / 2));
+    let retriedSw = false;
     let fallingBack = false;
-    const vEnc = new VideoEncoder({
-      output: (chunk, meta) => {
-        if (!this.active || !this._wcMuxer || !this.publisher) return;
-        const data = new Uint8Array(chunk.byteLength);
-        chunk.copyTo(data);
-        const isKey = chunk.type === "key";
-        if (!this._wcInitSent) {
-          const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
-          if (!desc) return;
-          const initBytes = mux.buildInit({
-            width: cw,
-            height: ch,
-            avcC: desc,
-            hasAudio: mux.hasAudio,
-            audioSampleRate,
-            audioChannels
-          });
-          this._wcInitSent = true;
-          this.publisher.setInit(initBytes);
+
+    const createH264Encoder = (cfg) => {
+      this._wcActiveLabel = cfg.hardwareAcceleration === "prefer-software" ? "WebCodecs H264 SW" : "WebCodecs H264 HW";
+      const enc = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (!this.active || !this._wcMuxer || !this.publisher) return;
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          const isKey = chunk.type === "key";
+          if (!this._wcInitSent) {
+            const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
+            if (!desc) return;
+            const initBytes = mux.buildInit({
+              width: cw,
+              height: ch,
+              avcC: desc,
+              hasAudio: mux.hasAudio,
+              audioSampleRate,
+              audioChannels
+            });
+            this._wcInitSent = true;
+            this.publisher.setInit(initBytes);
+          }
+          const frag = mux.buildVideoFragment(data, chunk.timestamp, chunk.duration || durUsDefault, isKey);
+          this.lastChunkTs = Date.now();
+          emitSegWithTiming({ bytes: frag, isKey });
+        },
+        error: (err) => {
+          if (!this.active || fallingBack) return;
+          // Stage 1 in-place fallback: HW -> OpenH264 SW on same publisher & sid
+          if (!retriedSw && cfg.hardwareAcceleration !== "prefer-software" && !this._wcInitSent) {
+            retriedSw = true;
+            this.errors++;
+            try { if (this._wcVideoEnc && this._wcVideoEnc.state !== "closed") this._wcVideoEnc.close(); } catch (e) {}
+            const swCfg = {
+              codec: "avc1.42001f",
+              width: cw,
+              height: ch,
+              bitrate: preset.bps,
+              framerate: preset.fps,
+              hardwareAcceleration: "prefer-software",
+              latencyMode: "realtime",
+              avc: { format: "avc" }
+            };
+            try {
+              const swEnc = createH264Encoder(swCfg);
+              this._wcVideoEnc = swEnc;
+              this._wcFrameIdx = 0;
+              this._wcVerifiedCfg = Object.assign({}, swCfg);
+              this.stateLabel = "Alternando WebCodecs H264 SW…";
+              this.updateUi();
+              return;
+            } catch (e2) {}
+          }
+          // Stage 2 in-place fallback: MediaRecorder MP4 on same publisher & sid
+          fallingBack = true;
+          this.errors++;
+          this.lastError = "WebCodecs: " + (err && err.message ? err.message.slice(0, 40) : "fallback MP4");
+          this._fallbackWebCodecsToMediaRecorder(preset, aStream, emitSegWithTiming, false);
         }
-        const frag = mux.buildVideoFragment(data, chunk.timestamp, chunk.duration || durUsDefault, isKey);
-        this.lastChunkTs = Date.now();
-        emitSegWithTiming({ bytes: frag, isKey });
-      },
-      error: (err) => {
-        if (!this.active || fallingBack) return;
-        fallingBack = true;
-        this.errors++;
-        this.lastError = "WebCodecs: " + (err && err.message ? err.message.slice(0, 40) : "fallback MP4");
-        this._fallbackWebCodecsToMediaRecorder(preset, aStream, emitSegWithTiming);
+      });
+      try {
+        enc.configure(cfg);
+      } catch (e) {
+        const alt = Object.assign({}, cfg, { codec: "avc1.42E01E" });
+        delete alt.latencyMode;
+        enc.configure(alt);
       }
-    });
+      return enc;
+    };
 
     const baseCfg = this._wcVerifiedCfg
       ? Object.assign({}, this._wcVerifiedCfg, { width: cw, height: ch, bitrate: preset.bps, framerate: preset.fps, avc: { format: "avc" } })
-      : { codec: "avc1.42E01E", width: cw, height: ch, bitrate: preset.bps, framerate: preset.fps, latencyMode: "realtime", avc: { format: "avc" } };
-    try {
-      vEnc.configure(baseCfg);
-    } catch (e) {
-      const alt = Object.assign({}, baseCfg, { codec: "avc1.42001f" });
-      delete alt.latencyMode;
-      vEnc.configure(alt);
-    }
-    this._wcVideoEnc = vEnc;
+      : { codec: "avc1.42001f", width: cw, height: ch, bitrate: preset.bps, framerate: preset.fps, hardwareAcceleration: "prefer-hardware", latencyMode: "realtime", avc: { format: "avc" } };
+    this._wcVideoEnc = createH264Encoder(baseCfg);
 
     if (wantAudio) {
-      this._startWebCodecsAudio(aTrack, audioSampleRate, audioChannels, mux);
+      this._startWebCodecsAudio(aTrack, audioSampleRate, audioChannels, mux, "aac");
     }
 
     const encodeFrame = () => {
@@ -8229,7 +8448,7 @@ const LiveMirrorEngine = {
       let vf = null;
       try {
         vf = new VideoFrame(this.canvas, { timestamp: ptsUs, duration: durUsDefault });
-        this._wcVideoEnc.encode(vf, { keyFrame: (idx === 0 || idx % Math.max(1, preset.fps) === 0) });
+        this._wcVideoEnc.encode(vf, { keyFrame: (idx === 0 || idx % kfFrames === 0) });
         this.lastChunkTs = Date.now();
       } catch (e) {
       } finally {
@@ -8247,13 +8466,96 @@ const LiveMirrorEngine = {
     }, intervalMs);
   },
 
-  async _startWebCodecsAudio(aTrack, sampleRate, channels, mux) {
+  _startWebCodecsWebmEngine(preset, cw, ch, aStream, reqSid, reusePrearmed, onStats, emitSegWithTiming) {
+    const aTrack = aStream && aStream.getAudioTracks ? aStream.getAudioTracks()[0] : null;
+    const wantAudio = Boolean(!this.noTvAudio && aTrack && typeof AudioEncoder === "function" && typeof MediaStreamTrackProcessor === "function");
+    const aSet = wantAudio && typeof aTrack.getSettings === "function" ? aTrack.getSettings() : {};
+    const audioSampleRate = (aSet && aSet.sampleRate) || 48000;
+    const audioChannels = 1;
+
+    this.publisher = this._createLivePublisher("webm", reqSid, reusePrearmed, 0, onStats);
+    this.muxer = null;
+    const mux = new WebCodecsWebmMuxer({ hasAudio: wantAudio, audioSampleRate, audioChannels });
+    this._wcMuxer = mux;
+    this._wcFrameIdx = 0;
+    this._wcStartMs = performance.now();
+    this._wcAudioT0Us = null;
+    this._wcAudioBuf = [];
+    this._wcActiveLabel = "WebCodecs VP8 Live";
+    this.publisher.start();
+
+    const initBytes = mux.buildInit({ width: cw, height: ch, hasAudio: wantAudio, audioSampleRate, audioChannels });
+    this._wcInitSent = true;
+    this.publisher.setInit(initBytes);
+
+    const durUsDefault = Math.round(1000000 / (preset.fps || 15));
+    const kfFrames = Math.max(1, Math.round((preset.fps || 15) / 2));
+    let fallingBack = false;
+
+    const vEnc = new VideoEncoder({
+      output: (chunk) => {
+        if (!this.active || !this._wcMuxer || !this.publisher) return;
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        const isKey = chunk.type === "key";
+        const cluster = mux.buildCluster(1, data, Math.round(chunk.timestamp / 1000), isKey);
+        this.lastChunkTs = Date.now();
+        emitSegWithTiming({ bytes: cluster, isKey });
+      },
+      error: (err) => {
+        if (!this.active || fallingBack) return;
+        fallingBack = true;
+        this.errors++;
+        this.lastError = "VP8: " + (err && err.message ? err.message.slice(0, 40) : "fallback WebM");
+        this._fallbackWebCodecsToMediaRecorder(preset, aStream, emitSegWithTiming, true);
+      }
+    });
+
+    const cfg = this._wcVp8Cfg
+      ? Object.assign({}, this._wcVp8Cfg, { width: cw, height: ch, bitrate: preset.bps, framerate: preset.fps })
+      : { codec: "vp8", width: cw, height: ch, bitrate: preset.bps, framerate: preset.fps, latencyMode: "realtime" };
+    vEnc.configure(cfg);
+    this._wcVideoEnc = vEnc;
+
+    if (wantAudio) {
+      this._startWebCodecsAudio(aTrack, audioSampleRate, audioChannels, mux, "opus");
+    }
+
+    const encodeFrame = () => {
+      if (!this.active || !this._wcVideoEnc || this._wcVideoEnc.state !== "configured") return;
+      if (this._wcVideoEnc.encodeQueueSize > 2) return;
+      const ptsUs = Math.max(0, Math.round((performance.now() - this._wcStartMs) * 1000));
+      const idx = this._wcFrameIdx++;
+      let vf = null;
+      try {
+        vf = new VideoFrame(this.canvas, { timestamp: ptsUs, duration: durUsDefault });
+        this._wcVideoEnc.encode(vf, { keyFrame: (idx === 0 || idx % kfFrames === 0) });
+        this.lastChunkTs = Date.now();
+      } catch (e) {
+      } finally {
+        if (vf) { try { vf.close(); } catch (e) {} }
+      }
+    };
+
+    encodeFrame();
+    const intervalMs = Math.max(40, Math.round(1000 / (preset.fps || 15)));
+    this.drawTimerId = setInterval(() => {
+      if (this.active && this.ctx) {
+        renderLiveMirrorFrame(this.canvas, this.ctx);
+        encodeFrame();
+      }
+    }, intervalMs);
+  },
+
+  async _startWebCodecsAudio(aTrack, sampleRate, channels, mux, kind = "aac") {
     try {
+      const codec = kind === "opus" ? "opus" : "mp4a.40.2";
+      const bitrate = kind === "opus" ? 48000 : 64000;
       const support = await AudioEncoder.isConfigSupported({
-        codec: "mp4a.40.2",
+        codec,
         sampleRate,
         numberOfChannels: channels,
-        bitrate: 64000
+        bitrate
       });
       if (!support || !support.supported || !this.active) return;
 
@@ -8263,6 +8565,12 @@ const LiveMirrorEngine = {
           if (this._wcAudioT0Us === null) this._wcAudioT0Us = chunk.timestamp;
           const data = new Uint8Array(chunk.byteLength);
           chunk.copyTo(data);
+          if (kind === "opus") {
+            const relMs = Math.max(0, Math.round((chunk.timestamp - (this._wcAudioT0Us || 0)) / 1000));
+            const cluster = mux.buildCluster(2, data, relMs, false);
+            if (cluster.byteLength) this.publisher.pushSegment({ bytes: cluster, isKey: false });
+            return;
+          }
           const durTicks = Math.round(((chunk.duration || 21333) * mux.audioTimescale) / 1000000);
           this._wcAudioBuf.push({ data, durTicks, ptsUs: chunk.timestamp });
           if (this._wcInitSent && this._wcAudioBuf.length >= 2) {
@@ -8275,10 +8583,10 @@ const LiveMirrorEngine = {
         error: () => {}
       });
       aEnc.configure({
-        codec: "mp4a.40.2",
+        codec,
         sampleRate,
         numberOfChannels: channels,
-        bitrate: 64000
+        bitrate
       });
       this._wcAudioEnc = aEnc;
 
@@ -8406,6 +8714,9 @@ const LiveMirrorEngine = {
     this._autoPlayUntilTs = 0;
     clearInterval(this._autoPlayWatchdogId);
     this._autoPlayWatchdogId = null;
+    clearTimeout(this._catchUpTimer);
+    this._catchUpTimer = null;
+    this._catchUpDone = false;
     this._videoTrack = null;
     this._webmHeaderPatched = false;
     this.lastSegTs = 0;
@@ -8455,6 +8766,7 @@ const LiveMirrorEngine = {
       delete lv.dataset.watchAvail;
       try {
         lv.pause();
+        try { lv.playbackRate = 1.0; } catch (e) {}
         lv.removeAttribute("src");
         if (typeof lv.load === "function") lv.load();
       } catch (e) {}
@@ -8590,6 +8902,20 @@ function bindLiveVideoRemoteEvents() {
     LiveMirrorEngine._playedOnceAfterConnect = true;
     clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
     LiveMirrorEngine._autoPlayWatchdogId = null;
+    if (
+      LiveMirrorEngine.active &&
+      LiveMirrorEngine.tvConnected &&
+      LiveMirrorEngine.catchUpRate &&
+      !LiveMirrorEngine._catchUpDone
+    ) {
+      LiveMirrorEngine._catchUpDone = true;
+      clearTimeout(LiveMirrorEngine._catchUpTimer);
+      try { lv.playbackRate = 1.5; } catch (e) {}
+      LiveMirrorEngine._catchUpTimer = setTimeout(() => {
+        LiveMirrorEngine._catchUpTimer = null;
+        try { lv.playbackRate = 1.0; } catch (e) {}
+      }, 3500);
+    }
   });
   lv.addEventListener("pause", () => {
     if (
@@ -8632,6 +8958,10 @@ function bindLiveVideoRemoteEvents() {
     lv.remote.addEventListener("disconnect", () => {
       clearInterval(LiveMirrorEngine._autoPlayWatchdogId);
       LiveMirrorEngine._autoPlayWatchdogId = null;
+      clearTimeout(LiveMirrorEngine._catchUpTimer);
+      LiveMirrorEngine._catchUpTimer = null;
+      LiveMirrorEngine._catchUpDone = false;
+      try { lv.playbackRate = 1.0; } catch (e) {}
       LiveMirrorEngine._playedOnceAfterConnect = false;
       LiveMirrorEngine._autoPlayUntilTs = 0;
       LiveMirrorEngine.tvConnected = false;
@@ -8687,7 +9017,10 @@ function stopLiveMirror() {
 }
 
 function setLiveMirrorPreset(val) {
-  if (LIVE_MIRROR_PRESETS[val]) LiveMirrorEngine.presetKey = val;
+  if (LIVE_MIRROR_PRESETS[val]) {
+    LiveMirrorEngine.presetKey = val;
+    LiveMirrorEngine._wcProbeDone = false;
+  }
 }
 
 function setLiveMirrorEngine(val) {
@@ -8706,7 +9039,19 @@ function toggleLiveMirrorLocalMute(checked) {
 }
 
 function toggleLiveMirrorBurstFree(checked) {
+  LiveMirrorEngine._burstFreeUserSet = true;
   LiveMirrorEngine.burstFree = Boolean(checked);
+  if (APP.activeSheet === "cast") renderCastSheet();
+}
+
+function toggleLiveMirrorCatchUp(checked) {
+  LiveMirrorEngine.catchUpRate = Boolean(checked);
+  if (!LiveMirrorEngine.catchUpRate) {
+    clearTimeout(LiveMirrorEngine._catchUpTimer);
+    LiveMirrorEngine._catchUpTimer = null;
+    const lv = getTvLiveVideoEl();
+    if (lv) { try { lv.playbackRate = 1.0; } catch (e) {} }
+  }
   if (APP.activeSheet === "cast") renderCastSheet();
 }
 
@@ -8971,8 +9316,8 @@ function renderCastSheet() {
           <div>
             <label class="t-muted" style="display:block;font-size:11px;margin-bottom:4px;" for="live-mirror-engine">Motor de streaming</label>
             <select id="live-mirror-engine" style="width:100%;" onchange="setLiveMirrorEngine(this.value)" ${live.active ? "disabled" : ""}>
-              <option value="webcodecs" ${live.engineMode === "webcodecs" ? "selected" : ""}>WebCodecs fMP4 (66ms/frame · Padrão)</option>
-              <option value="webm_live" ${live.engineMode === "webm_live" ? "selected" : ""}>WebM Live + DateUTC (Modo kLive · 1 frame)</option>
+              <option value="webcodecs" ${live.engineMode === "webcodecs" ? "selected" : ""}>WebCodecs H264 (66ms · Padrão)</option>
+              <option value="webm_live" ${live.engineMode === "webm_live" ? "selected" : ""}>WebCodecs VP8 Live WebM (kLive · 66ms)</option>
               <option value="mp4_mr" ${live.engineMode === "mp4_mr" ? "selected" : ""}>MediaRecorder MP4 (Estável)</option>
             </select>
           </div>
@@ -8992,7 +9337,11 @@ function renderCastSheet() {
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" ${live.burstFree ? "checked" : ""} ${live.active || live.engineMode === "webm_live" ? "disabled" : ""} onchange="toggleLiveMirrorBurstFree(this.checked)">
-          <span>Burst anti-buffer (free 1.8 MB)</span>
+          <span>Burst anti-buffer (${live.usingHomeRelay ? "free 1.2 MB · VPS" : "free 1.8 MB"})</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" ${live.catchUpRate ? "checked" : ""} ${live.active ? "disabled" : ""} onchange="toggleLiveMirrorCatchUp(this.checked)">
+          <span>Catch-up 1.5x ao vivo (drena buffer inicial)</span>
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" ${live.noTvAudio ? "checked" : ""} ${live.active ? "disabled" : ""} onchange="toggleLiveMirrorNoAudio(this.checked)">
