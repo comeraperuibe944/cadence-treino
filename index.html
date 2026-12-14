@@ -1650,6 +1650,31 @@
     }
   }
 
+  /* Ordem visual preservada enquanto Pausar/Iniciar é o 1º botão real no DOM (foco nativo de Smart TVs) */
+  .app-shell.in-workout #tab-treino > .workout-top { order: 1; }
+  .app-shell.in-workout #tab-treino > .workout-howto { order: 2; }
+  .app-shell.in-workout #tab-treino > .workout-stage,
+  .app-shell.in-workout #tab-treino > .tv-remote-panel { order: 3; }
+  .app-shell.in-workout #tab-treino > .player-panel { order: 4; }
+  .app-shell.in-workout #tab-treino > .tv-workout-hint { order: 5; }
+  .app-shell.in-workout #tab-treino > .workout-bottom { order: 6; }
+
+  .workout-top > #btn-workout-exit { order: -1; }
+  .player-panel > .player-readout { order: 1; }
+  .player-panel > .symbol-controls { order: 2; }
+  .symbol-controls > [data-pl-btn="reset"] { order: 1; }
+  .symbol-controls > [data-pl-btn="minus-sec"] { order: 2; }
+  .symbol-controls > #pl-btn-play { order: 3; }
+  .symbol-controls > [data-pl-btn="plus-sec"] { order: 4; }
+  .symbol-controls > [data-pl-btn="skip"],
+  .symbol-controls > [data-pl-btn="complete-set"] { order: 5; }
+
+  .tv-transport-row > [data-tv-btn="prev-ex"] { order: 1; }
+  .tv-transport-row > [data-tv-btn="back-10"] { order: 2; }
+  .tv-transport-row > #tv-rem-play-btn { order: 3; }
+  .tv-transport-row > [data-tv-btn="fwd-10"] { order: 4; }
+  .tv-transport-row > [data-tv-btn="next-ex"] { order: 5; }
+
   /* Toast discreto para feedback do controle remoto (ex: confirmar Voltar 2x) */
   .tv-toast {
     position: fixed;
@@ -9709,7 +9734,12 @@ function updateHeaderHUD() {
     guia: "Guia científico"
   };
   const shell = document.getElementById("app-shell");
-  if (shell) shell.classList.toggle("in-workout", APP.workoutActive && APP.activeTab === "treino");
+  const inWorkout = Boolean(APP.workoutActive && APP.activeTab === "treino");
+  if (shell) shell.classList.toggle("in-workout", inWorkout);
+  const appHeader = shell ? shell.querySelector(".app-header") : null;
+  const bottomNav = shell ? shell.querySelector(".bottom-nav") : null;
+  if (appHeader) appHeader.inert = inWorkout;
+  if (bottomNav) bottomNav.inert = inWorkout;
   const hTitle = document.getElementById("header-title");
   const hSub = document.getElementById("header-sub");
   const sNum = document.getElementById("hud-streak-num");
@@ -9924,6 +9954,13 @@ function startActiveWorkout(exIdx = 0) {
   updateHeaderHUD();
   renderTreinoTab();
   saveActiveSessionSnapshot(true);
+}
+
+function handleWorkoutExitClick(ev) {
+  if (typeof TVNav !== "undefined" && !TVNav.shouldAllowExitClick(ev)) {
+    return;
+  }
+  exitActiveWorkout();
 }
 
 function exitActiveWorkout() {
@@ -10365,7 +10402,7 @@ function restorePlayerPanelFocus(host, prevPlBtn, wasInsidePlayer, prevActiveEl)
   if (!host || APP.activeSheet) return;
   if (typeof TVNav !== "undefined" && TVNav.isPreviewOpen()) return;
   const focusFn = (el) => {
-    if (!el) return;
+    if (!el || document.activeElement === el) return;
     if (typeof TVNav !== "undefined") TVNav.focusEl(el, { scroll: false });
     else { try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (_) {} } }
   };
@@ -10400,19 +10437,51 @@ function renderPlayerPanel() {
     return `<span style="width:${cur ? 18 : 7}px;height:7px;border-radius:99px;background:${done ? 'var(--accent)' : (cur ? 'var(--ink-1)' : 'var(--border)')};transition:all 0.15s ease;"></span>`;
   }).join("");
 
+  // Mantém #pl-btn-play persistente e como 1º botão do DOM para que navegadores de Smart TV nunca percam o foco nativo
+  let controlsSlot = host.querySelector("#pl-controls-slot");
+  let readoutSlot = host.querySelector("#pl-readout-slot");
+  let playBtn = host.querySelector("#pl-btn-play");
+  if (!controlsSlot || !readoutSlot || !playBtn) {
+    host.innerHTML = `
+      <div class="symbol-controls" id="pl-controls-slot">
+        <button class="btn-circle-lg" id="pl-btn-play" data-pl-btn="play" data-tv-primary="workout" autofocus onclick="playerTogglePlay()" aria-label="Pausar"></button>
+      </div>
+      <div class="player-readout" id="pl-readout-slot"></div>
+    `;
+    controlsSlot = host.querySelector("#pl-controls-slot");
+    readoutSlot = host.querySelector("#pl-readout-slot");
+    playBtn = host.querySelector("#pl-btn-play");
+  }
+
+  const syncSideControls = (layoutKey, htmlList) => {
+    if (controlsSlot.dataset.layout !== layoutKey) {
+      Array.from(controlsSlot.children).forEach((child) => {
+        if (child !== playBtn) child.remove();
+      });
+      htmlList.forEach((markup) => {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = markup.trim();
+        if (tmp.firstElementChild) controlsSlot.appendChild(tmp.firstElementChild);
+      });
+      controlsSlot.dataset.layout = layoutKey;
+    }
+  };
+
   if (p.phase === "done") {
     host.classList.add("is-reps");
-    host.innerHTML = `
-      <div class="player-readout">
-        <div style="width:34px;height:34px;border-radius:999px;background:var(--accent-tint);color:var(--accent);display:grid;place-items:center;flex-shrink:0;">${ICONS.check}</div>
-        <div class="player-meta">
-          <div style="font-size:14px;font-weight:700;line-height:1.2;">Concluído</div>
-          <div class="t-muted" style="font-size:11px;">Próximo em instantes...</div>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
-        <button class="btn btn-primary btn-sm" id="pl-btn-play" data-pl-btn="next-ex" data-tv-primary="workout" onclick="advanceExerciseAuto(${EXERCISE_TRANSITION_SEC})">Próximo ${ICONS.chevronRight}</button>
+    playBtn.className = "btn btn-primary btn-sm";
+    playBtn.setAttribute("aria-label", "Próximo exercício");
+    playBtn.innerHTML = `Próximo ${ICONS.chevronRight}`;
+    syncSideControls("done", [
+      `<div style="display:flex;gap:4px;align-items:center;order:1;" data-pl-ind="1"></div>`
+    ]);
+    const indEl = controlsSlot.querySelector('[data-pl-ind="1"]');
+    if (indEl) indEl.innerHTML = setIndicators;
+    readoutSlot.innerHTML = `
+      <div style="width:34px;height:34px;border-radius:999px;background:var(--accent-tint);color:var(--accent);display:grid;place-items:center;flex-shrink:0;">${ICONS.check}</div>
+      <div class="player-meta">
+        <div style="font-size:14px;font-weight:700;line-height:1.2;">Concluído</div>
+        <div class="t-muted" style="font-size:11px;">Próximo em instantes...</div>
       </div>
     `;
     restorePlayerPanelFocus(host, prevPlBtn, wasInsidePlayer, prevActiveEl);
@@ -10424,34 +10493,31 @@ function renderPlayerPanel() {
     const maxDur = CadenceEngine.getMaxDurationSec();
     const pct = maxDur > 0 ? Math.max(0, Math.min(1, (maxDur - CadenceEngine.elapsed) / maxDur)) : 1;
     const offset = PLAYER_RING_CIRC * (1 - pct);
-    host.innerHTML = `
-      <div class="player-readout">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-          <div class="player-ring-wrap">
-            <svg viewBox="0 0 56 56">
-              <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
-              <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#157F5C" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.12s linear;"/>
-            </svg>
-            <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
-          </div>
-          <div class="player-meta">
-            <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
-            <div class="player-phase-label" style="color:#157F5C;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
-          </div>
+    playBtn.className = "btn-circle-lg";
+    playBtn.setAttribute("aria-label", p.running ? "Pausar" : "Iniciar");
+    playBtn.innerHTML = p.running ? ICONS.pause : ICONS.play;
+    syncSideControls("reps", [
+      `<button class="btn-circle-sm" data-pl-btn="reset" onclick="playerReset()" aria-label="Reiniciar" title="Reiniciar">${ICONS.reset}</button>`,
+      `<button class="btn-circle-sm" data-pl-btn="complete-set" onclick="playerCompleteRepSet()" aria-label="Concluir série" title="Concluir série">${ICONS.check}</button>`
+    ]);
+    readoutSlot.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <div class="player-ring-wrap">
+          <svg viewBox="0 0 56 56">
+            <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
+            <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#157F5C" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.12s linear;"/>
+          </svg>
+          <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button class="btn-circle-sm" data-pl-btn="minus-reps" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
-          <span class="num" style="font-size:17px;font-weight:800;min-width:24px;text-align:center;">${p.repsVal}</span>
-          <button class="btn-circle-sm" data-pl-btn="plus-reps" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
+        <div class="player-meta">
+          <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
+          <div class="player-phase-label" style="color:#157F5C;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
         </div>
       </div>
-
-      <div class="symbol-controls">
-        <button class="btn-circle-sm" data-pl-btn="reset" onclick="playerReset()" aria-label="Reiniciar" title="Reiniciar">${ICONS.reset}</button>
-        <button class="btn-circle-lg" id="pl-btn-play" data-pl-btn="play" data-tv-primary="workout" onclick="playerTogglePlay()" aria-label="${p.running ? 'Pausar' : 'Iniciar'}">
-          ${p.running ? ICONS.pause : ICONS.play}
-        </button>
-        <button class="btn-circle-sm" data-pl-btn="complete-set" onclick="playerCompleteRepSet()" aria-label="Concluir série" title="Concluir série">${ICONS.check}</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button class="btn-circle-sm" data-pl-btn="minus-reps" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
+        <span class="num" style="font-size:17px;font-weight:800;min-width:24px;text-align:center;">${p.repsVal}</span>
+        <button class="btn-circle-sm" data-pl-btn="plus-reps" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
       </div>
     `;
     restorePlayerPanelFocus(host, prevPlBtn, wasInsidePlayer, prevActiveEl);
@@ -10477,40 +10543,37 @@ function renderPlayerPanel() {
     phaseTag = `Série ${p.setIdx + 1}/${p.totalSets}`;
   }
 
-  host.innerHTML = `
-    <div class="player-readout">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <div class="player-ring-wrap">
-          <svg viewBox="0 0 56 56">
-            <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
-            <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="${strokeColor}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.25s linear;"/>
-          </svg>
-          <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
-        </div>
-        <div class="player-meta">
-          <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
-          <div class="player-phase-label" style="color:${strokeColor};">${phaseTag}</div>
-        </div>
+  playBtn.className = `btn-circle-lg ${p.mode === "interval" && p.phase === "work" ? "muscle" : ""}`.trim();
+  playBtn.setAttribute("aria-label", p.running ? "Pausar" : "Iniciar");
+  playBtn.innerHTML = p.running ? ICONS.pause : ICONS.play;
+  syncSideControls("timed", [
+    `<button class="btn-circle-sm" data-pl-btn="reset" onclick="playerReset()" aria-label="Reiniciar" title="Reiniciar">${ICONS.reset}</button>`,
+    `<button class="btn-circle-sm" data-pl-btn="minus-sec" onclick="playerAdjustSec(-10)" aria-label="-10s">-10</button>`,
+    `<button class="btn-circle-sm" data-pl-btn="plus-sec" onclick="playerAdjustSec(10)" aria-label="+10s">+10</button>`,
+    `<button class="btn-circle-sm" data-pl-btn="skip" onclick="playerSkipPhase()" aria-label="Avançar fase" title="Avançar">${ICONS.skip}</button>`
+  ]);
+  readoutSlot.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <div class="player-ring-wrap">
+        <svg viewBox="0 0 56 56">
+          <circle cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="#ECECE8" stroke-width="4.5"/>
+          <circle id="pl-ring" cx="28" cy="28" r="${PLAYER_RING_R}" fill="none" stroke="${strokeColor}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${PLAYER_RING_CIRC}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 0.25s linear;"/>
+        </svg>
+        <span class="num player-set-badge">${p.setIdx + 1}/${p.totalSets}</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-        <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
-        ${p.perSide && p.phase !== "rest" ? `
-          <div class="side-pills">
-            <span class="side-pill ${p.side === 'left' ? 'active' : 'done'}">Esq</span>
-            <span class="side-pill ${p.side === 'right' ? 'active' : ''}">Dir</span>
-          </div>
-        ` : ""}
+      <div class="player-meta">
+        <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
+        <div class="player-phase-label" style="color:${strokeColor};">${phaseTag}</div>
       </div>
     </div>
-
-    <div class="symbol-controls">
-      <button class="btn-circle-sm" data-pl-btn="reset" onclick="playerReset()" aria-label="Reiniciar" title="Reiniciar">${ICONS.reset}</button>
-      <button class="btn-circle-sm" data-pl-btn="minus-sec" onclick="playerAdjustSec(-10)" aria-label="-10s">-10</button>
-      <button class="btn-circle-lg ${p.mode === 'interval' && p.phase === 'work' ? 'muscle' : ''}" id="pl-btn-play" data-pl-btn="play" data-tv-primary="workout" onclick="playerTogglePlay()" aria-label="${p.running ? 'Pausar' : 'Iniciar'}">
-        ${p.running ? ICONS.pause : ICONS.play}
-      </button>
-      <button class="btn-circle-sm" data-pl-btn="plus-sec" onclick="playerAdjustSec(10)" aria-label="+10s">+10</button>
-      <button class="btn-circle-sm" data-pl-btn="skip" onclick="playerSkipPhase()" aria-label="Avançar fase" title="Avançar">${ICONS.skip}</button>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;align-items:center;">${setIndicators}</div>
+      ${p.perSide && p.phase !== "rest" ? `
+        <div class="side-pills">
+          <span class="side-pill ${p.side === 'left' ? 'active' : 'done'}">Esq</span>
+          <span class="side-pill ${p.side === 'right' ? 'active' : ''}">Dir</span>
+        </div>
+      ` : ""}
     </div>
   `;
   restorePlayerPanelFocus(host, prevPlBtn, wasInsidePlayer, prevActiveEl);
@@ -10628,24 +10691,7 @@ function renderTreinoTab() {
     const initW = prevPct <= 0 ? "0%" : (prevPct >= 100 ? "100%" : `${prevPct.toFixed(2)}%`);
 
     el.innerHTML = `
-      <div class="workout-top">
-        <button class="icon-btn" id="btn-workout-exit" onclick="exitActiveWorkout()" title="Voltar para o início" aria-label="Sair">${ICONS.chevronLeft}</button>
-        <div style="flex:1;min-width:0;text-align:center;">
-          <div class="workout-title">${day.title}</div>
-          <div class="workout-equip">Controle remoto na TV · 1080p</div>
-        </div>
-        <div style="display:flex;gap:5px;flex-shrink:0;">
-          <button class="icon-btn" id="btn-workout-info" onclick="openExerciseSheet('${ex ? ex.id : ''}')" aria-label="Técnica">${ICONS.info}</button>
-          <button class="icon-btn active-tint" id="btn-cast-workout" onclick="openCastSheet()" title="Opções da TV" aria-label="Opções da TV">${ICONS.cast}</button>
-        </div>
-      </div>
-
       <div class="tv-remote-panel" id="tv-remote-panel">
-        <div class="tv-remote-banner">
-          <span><span class="tv-live-dot"></span>Transmitindo na TV (1080p)</span>
-          <button class="rest-bar-btn" onclick="openCastSheet()">Gerenciar TV</button>
-        </div>
-
         <div class="tv-remote-card">
           <div class="row-between" style="gap:8px;align-items:flex-start;">
             <div style="min-width:0;">
@@ -10663,13 +10709,13 @@ function renderTreinoTab() {
           </div>
 
           <div class="tv-transport-row">
-            <button class="tv-seek-btn" onclick="tvJumpExercise(APP.activeExIdx - 1)" aria-label="Exercício anterior" title="Exercício anterior">${ICONS.chevronLeft}</button>
-            <button class="tv-seek-btn" onclick="tvSeekDelta(-10)" aria-label="Voltar 10 segundos">-10s</button>
-            <button class="btn-circle-lg" id="tv-rem-play-btn" data-tv-primary="workout" onclick="tvTogglePlay()" aria-label="${isPlaying ? 'Pausar na TV' : 'Continuar na TV'}">
+            <button class="btn-circle-lg" id="tv-rem-play-btn" data-tv-primary="workout" autofocus onclick="tvTogglePlay()" aria-label="${isPlaying ? 'Pausar na TV' : 'Continuar na TV'}">
               ${isPlaying ? ICONS.pause : ICONS.play}
             </button>
-            <button class="tv-seek-btn" onclick="tvSeekDelta(10)" aria-label="Avançar 10 segundos">+10s</button>
-            <button class="tv-seek-btn" onclick="tvJumpExercise(APP.activeExIdx + 1)" aria-label="Próximo exercício" title="Próximo exercício">${ICONS.chevronRight}</button>
+            <button class="tv-seek-btn" data-tv-btn="prev-ex" onclick="tvJumpExercise(APP.activeExIdx - 1)" aria-label="Exercício anterior" title="Exercício anterior">${ICONS.chevronLeft}</button>
+            <button class="tv-seek-btn" data-tv-btn="back-10" onclick="tvSeekDelta(-10)" aria-label="Voltar 10 segundos">-10s</button>
+            <button class="tv-seek-btn" data-tv-btn="fwd-10" onclick="tvSeekDelta(10)" aria-label="Avançar 10 segundos">+10s</button>
+            <button class="tv-seek-btn" data-tv-btn="next-ex" onclick="tvJumpExercise(APP.activeExIdx + 1)" aria-label="Próximo exercício" title="Próximo exercício">${ICONS.chevronRight}</button>
           </div>
 
           <div class="tv-scrubber-wrap">
@@ -10682,6 +10728,11 @@ function renderTreinoTab() {
               <span id="tv-rem-clock">${formatTime(Math.floor(tSec))} / ${formatTime(Math.round(totalDur))}</span>
             </div>
           </div>
+        </div>
+
+        <div class="tv-remote-banner">
+          <span><span class="tv-live-dot"></span>Transmitindo na TV (1080p)</span>
+          <button class="rest-bar-btn" onclick="openCastSheet()">Gerenciar TV</button>
         </div>
 
         <div class="tv-ex-list" id="tv-rem-ex-list">
@@ -10707,6 +10758,18 @@ function renderTreinoTab() {
           <div class="workout-prog-fill" id="workout-prog-fill" style="width:${initW};"></div>
         </div>
       </div>
+
+      <div class="workout-top">
+        <div style="flex:1;min-width:0;text-align:center;">
+          <div class="workout-title">${day.title}</div>
+          <div class="workout-equip">Controle remoto na TV · 1080p</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button class="icon-btn" id="btn-workout-info" onclick="openExerciseSheet('${ex ? ex.id : ''}')" aria-label="Técnica">${ICONS.info}</button>
+          <button class="icon-btn active-tint" id="btn-cast-workout" onclick="openCastSheet()" title="Opções da TV" aria-label="Opções da TV">${ICONS.cast}</button>
+        </div>
+        <button class="icon-btn" id="btn-workout-exit" onclick="handleWorkoutExitClick(event)" title="Voltar para o início" aria-label="Sair">${ICONS.chevronLeft}</button>
+      </div>
     `;
     updateWorkoutProgressBar(false);
     if (typeof TVNav !== "undefined") TVNav.afterWorkoutRender();
@@ -10721,24 +10784,6 @@ function renderTreinoTab() {
   const initW = prevPct <= 0 ? "0%" : (prevPct >= 100 ? "100%" : `${prevPct.toFixed(2)}%`);
 
   el.innerHTML = `
-    <div class="workout-top">
-      <button class="icon-btn" id="btn-workout-exit" onclick="exitActiveWorkout()" title="Voltar para o início" aria-label="Sair">${ICONS.chevronLeft}</button>
-      <div style="flex:1;min-width:0;text-align:center;">
-        <div class="workout-title">${ex.name}</div>
-        <div class="workout-equip">${ex.equip}</div>
-      </div>
-      <div style="display:flex;gap:5px;flex-shrink:0;">
-        <button class="icon-btn" id="btn-workout-info" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
-        <button class="icon-btn" id="btn-sound-workout" onclick="toggleMute()" aria-label="Som">${APP.state.muted ? ICONS.soundOff : ICONS.soundOn}</button>
-        <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
-        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode || (typeof LiveMirrorEngine !== 'undefined' && LiveMirrorEngine.active)) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="handleInstantLiveCastClick()" title="Transmitir na TV" aria-label="Transmitir na TV">${ICONS.cast}</button>
-      </div>
-    </div>
-
-    <div class="workout-howto" id="workout-howto">${EXERCISE_HOWTO[ex.animKey] || (ex.cues && ex.cues[0]) || ""}</div>
-
-    ${renderWorkoutStage(ex)}
-
     <div class="player-panel" id="player-panel"></div>
 
     <div class="tv-workout-hint" aria-hidden="true">
@@ -10756,6 +10801,24 @@ function renderTreinoTab() {
       ${APP.activeExIdx < day.exercises.length - 1
         ? `<button class="icon-btn" id="btn-workout-next" onclick="selectActiveExercise(${APP.activeExIdx + 1})" aria-label="Próximo exercício">${ICONS.chevronRight}</button>`
         : `<button class="btn btn-primary btn-sm" id="btn-workout-next" onclick="finishWorkout()" aria-label="Concluir treino">${ICONS.check}</button>`}
+    </div>
+
+    <div class="workout-howto" id="workout-howto">${EXERCISE_HOWTO[ex.animKey] || (ex.cues && ex.cues[0]) || ""}</div>
+
+    ${renderWorkoutStage(ex)}
+
+    <div class="workout-top">
+      <div style="flex:1;min-width:0;text-align:center;">
+        <div class="workout-title">${ex.name}</div>
+        <div class="workout-equip">${ex.equip}</div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button class="icon-btn" id="btn-workout-info" onclick="openExerciseSheet('${ex.id}')" aria-label="Técnica">${ICONS.info}</button>
+        <button class="icon-btn" id="btn-sound-workout" onclick="toggleMute()" aria-label="Som">${APP.state.muted ? ICONS.soundOff : ICONS.soundOn}</button>
+        <button class="icon-btn ${APP.state.flipped ? 'active-tint' : ''}" id="btn-flip-workout" onclick="toggleFlipScreen()" title="Girar 180°" aria-label="Girar tela 180 graus">${ICONS.flip}</button>
+        <button class="icon-btn ${(APP.cast.connected || APP.cast.tvMode || (typeof LiveMirrorEngine !== 'undefined' && LiveMirrorEngine.active)) ? 'active-tint' : ''}" id="btn-cast-workout" onclick="handleInstantLiveCastClick()" title="Transmitir na TV" aria-label="Transmitir na TV">${ICONS.cast}</button>
+      </div>
+      <button class="icon-btn" id="btn-workout-exit" onclick="handleWorkoutExitClick(event)" title="Voltar para o início" aria-label="Sair">${ICONS.chevronLeft}</button>
     </div>
   `;
 
@@ -11769,6 +11832,10 @@ const TVNav = {
   navActive: false,
   initialized: false,
   lastBackTs: 0,
+  lastHandledOkTs: 0,
+  lastExitBtnClickTs: 0,
+  exitBtnTouched: false,
+  exitBtnHovered: false,
   workoutRenderTs: 0,
   userNavigating: false,
   pendingHomeFocusSelector: null,
@@ -11905,20 +11972,52 @@ const TVNav = {
   afterWorkoutRender() {
     this.workoutRenderTs = Date.now();
     this.lastBackTs = 0;
+    this.lastExitBtnClickTs = 0;
+    this.exitBtnTouched = false;
+    this.exitBtnHovered = false;
     if (this.isSheetOpen() || this.isPreviewOpen()) return;
     // Sempre foca no botão Pausar/Iniciar para que apertar OK na TV nunca acione o botão Voltar
+    const reinforce = () => {
+      if (!APP.workoutActive || this.isSheetOpen() || this.isPreviewOpen() || this.userNavigating) return;
+      const cur = document.activeElement;
+      const play = this.getWorkoutPrimaryBtn();
+      if (play && (!cur || cur === document.body || cur === document.documentElement || cur.id === "btn-workout-exit")) {
+        this.focusEl(play, { scroll: false });
+      }
+    };
     this.focusWorkoutPrimary();
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        if (APP.workoutActive && !this.isSheetOpen() && !this.isPreviewOpen()) {
-          const cur = document.activeElement;
-          const play = this.getWorkoutPrimaryBtn();
-          if (play && (!cur || cur === document.body || cur === document.documentElement || cur.id === "btn-workout-exit")) {
-            this.focusEl(play, { scroll: false });
-          }
-        }
-      });
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(reinforce);
+    setTimeout(reinforce, 90);
+  },
+
+  shouldAllowExitClick(ev) {
+    // Toque direto no celular/tablet: sai imediatamente
+    if (this.exitBtnTouched || (ev && ev.pointerType === "touch")) {
+      this.exitBtnTouched = false;
+      return true;
     }
+    // Mouse real de desktop movido até o botão Voltar: sai imediatamente
+    if (this.exitBtnHovered && !this.tvBrowser && (!ev || ev.detail > 0)) {
+      return true;
+    }
+    // Se o foco real do DOM ainda estava em Pausar/Iniciar quando #btn-workout-exit recebeu clique,
+    // o navegador da TV sequestrou o OK para o botão Voltar -> pausa/retoma em vez de sair
+    const cur = typeof document !== "undefined" ? document.activeElement : null;
+    if (cur && (cur.id === "pl-btn-play" || cur.id === "tv-rem-play-btn")) {
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+      this.toggleWorkoutPlayback(true);
+      return false;
+    }
+    // Controle remoto / TV: exige 2º toque em até 3s para confirmar saída
+    const now = Date.now();
+    if (now - this.lastExitBtnClickTs < 3000) {
+      this.lastExitBtnClickTs = 0;
+      this.hideToast();
+      return true;
+    }
+    this.lastExitBtnClickTs = now;
+    this.showToast("Aperte OK novamente para sair do treino", 3000);
+    return false;
   },
 
   afterHomeRender() {
@@ -12243,28 +12342,32 @@ const TVNav = {
 
       if (!hasValidFocus) {
         e.preventDefault();
-        if (APP.workoutActive && !this.isSheetOpen() && !this.isPreviewOpen()) {
-          this.toggleWorkoutPlayback(false);
-        } else {
-          const items = this.getFocusables(scope);
-          if (!APP.workoutActive && APP.activeTab === "treino" && !this.isSheetOpen() && !this.isPreviewOpen()) {
-            this.focusHomePrimary();
-          } else if (items.length) {
-            this.focusEl(items[0], { scroll: true });
+        e.stopPropagation();
+        this.lastHandledOkTs = Date.now();
+        if (!e.repeat) {
+          if (APP.workoutActive && !this.isSheetOpen() && !this.isPreviewOpen()) {
+            this.toggleWorkoutPlayback(false);
+          } else {
+            const items = this.getFocusables(scope);
+            if (!APP.workoutActive && APP.activeTab === "treino" && !this.isSheetOpen() && !this.isPreviewOpen()) {
+              this.focusHomePrimary();
+            } else if (items.length) {
+              this.focusEl(items[0], { scroll: true });
+            }
           }
         }
         return;
       }
 
-      if (isExplicitTvOk) {
+      // Intercepta OK/Enter em botões e controles customizados para impedir o navegador da TV de acionar o botão Voltar nativamente
+      if (isExplicitTvOk || tag === "BUTTON" || !["A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY"].includes(tag)) {
         e.preventDefault();
-        if (typeof active.click === "function") active.click();
+        e.stopPropagation();
+        this.lastHandledOkTs = Date.now();
+        if (!e.repeat && typeof active.click === "function") {
+          active.click();
+        }
         return;
-      }
-      // Enter nativo em elemento customizado com tabindex (não button/a/input/select/summary)
-      if (!["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY"].includes(tag)) {
-        e.preventDefault();
-        if (typeof active.click === "function") active.click();
       }
       return;
     }
@@ -12392,9 +12495,35 @@ const TVNav = {
 
     // Registra em fase de captura para interceptar teclas de TV antes de handlers genéricos
     window.addEventListener("keydown", (e) => this.handleKeyDown(e), true);
+    const suppressHandledOk = (e) => {
+      if (!e || (Date.now() - this.lastHandledOkTs > 350)) return;
+      const k = e.key || "";
+      const kc = Number(e.keyCode || e.which || 0);
+      if (k === "Enter" || k === "Select" || k === "Accept" || k === "DPadCenter" || kc === 13 || kc === 23 || kc === 66) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("keypress", suppressHandledOk, true);
+    window.addEventListener("keyup", suppressHandledOk, true);
+
+    // Rastreia toque/mouse real no botão Voltar para manter saída imediata no celular/desktop e bloquear cliques fantasma da TV
+    document.addEventListener("touchstart", (e) => {
+      if (e && e.target && e.target.closest && e.target.closest("#btn-workout-exit")) {
+        this.exitBtnTouched = true;
+      }
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (e && e.pointerType === "mouse" && e.target && e.target.closest) {
+        if (e.target.closest("#btn-workout-exit")) this.exitBtnHovered = true;
+      }
+    }, true);
 
     // Se o usuário voltar para toque ou mouse fora de Smart TV, oculta o anel extra de D-pad
     document.addEventListener("pointerdown", (e) => {
+      if (e && e.target && e.target.closest && e.target.closest("#btn-workout-exit")) {
+        if (e.pointerType === "touch") this.exitBtnTouched = true;
+      }
       if (!this.tvBrowser && e && (e.pointerType === "touch" || e.pointerType === "mouse")) {
         this.setTvNavActive(false);
       }
@@ -12403,7 +12532,7 @@ const TVNav = {
     // Proteção extra: impede que navegadores de Smart TV movam o foco automaticamente para "Voltar" ao entrar/trocar de exercício
     document.addEventListener("focusin", (e) => {
       if (!APP.workoutActive || this.isSheetOpen() || this.isPreviewOpen()) return;
-      if (e.target && e.target.id === "btn-workout-exit" && !this.userNavigating && (Date.now() - this.workoutRenderTs < 500)) {
+      if (e.target && e.target.id === "btn-workout-exit" && !this.userNavigating && !this.exitBtnHovered && !this.exitBtnTouched && (Date.now() - this.workoutRenderTs < 900)) {
         this.focusWorkoutPrimary();
       }
     }, true);
