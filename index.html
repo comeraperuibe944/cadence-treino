@@ -1966,22 +1966,22 @@ const WORKOUT_PLAN = [
     type: "strength",
     tag: "Upper A",
     title: "Upper A — Largura e Postura",
-    subtitle: "Prioriza ombros laterais, dorsais e retração escapular para o formato em V.",
-    estMin: 38,
-    met: 5.0,
+    subtitle: "Volume calibrado para iniciante: tração, flexão inclinada e postura com descansos reais de 60–90s.",
+    estMin: 28,
+    met: 4.8,
     xp: 120,
-    scienceWhy: "Foca em tração e ombros — os grupos que mais melhoram a proporção ombro-cintura e revertem os ombros protusos vistos na foto.",
+    scienceWhy: "ACSM (2009) e Schoenfeld et al. (2017): iniciantes alcançam ótimos ganhos com 2–3 séries em RIR 2–3 e descansos de 60–90s (Singer et al., 2024), sem fadiga excessiva.",
     exercises: [
       {
         id: "mon_1",
         name: "Pull-Apart c/ Mini Band + Chin Tuck",
         equip: "Mini Band",
         sets: 2,
-        reps: 15,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "15 reps",
+        targetLabel: "10 reps leves",
         rir: "RIR 4 (aquecimento)",
-        restSec: 30,
+        restSec: 45,
         animKey: "band_pull_apart",
         muscles: ["rear_delts", "upper_back", "neck"],
         progressions: ["Mini Band leve nos punhos/mãos", "Cotovelos dobrados a 90° abrindo o elástico", "Pausa 2s aberto + queixo recolhido"],
@@ -1991,86 +1991,86 @@ const WORKOUT_PLAN = [
       },
       {
         id: "mon_2",
-        name: "Barra Fixa Pronada (Negativas / Cadeira)",
+        name: "Barra Fixa Pronada (Negativas 4s c/ Cadeira)",
         equip: "Barra de porta + cadeira",
         sets: 3,
-        reps: 8,
+        reps: 4,
         repUnit: "reps",
-        targetLabel: "6–10 reps",
+        targetLabel: "3–5 reps (4s descida)",
         rir: "RIR 2",
-        restSec: 30,
+        restSec: 90,
         animKey: "pullup",
         muscles: ["lats", "upper_back", "biceps", "forearms"],
-        progressions: ["Apoio leve dos pés na cadeira", "Negativas lentas 4s (descer devagar)", "Barra fixa livre"],
-        why: "Youdas et al. (2010) registraram 117–130% MVIC no latíssimo do dorso e maior ativação do trapézio inferior na pegada pronada.",
-        cues: ["Suba com auxílio leve dos pés na cadeira ou salto controlado.", "Inicie puxando os ombros para baixo e desça freando em 3–4 segundos."],
-        effect: "Alargamento dorsal e fortalecimento postural das escápulas."
+        progressions: ["Negativas lentas 4s subindo na cadeira", "Pausa 1s no topo + descida em 4–5s", "Barra fixa livre (1–3 reps) + negativas"],
+        why: "Youdas et al. (2010) registraram 117–130% MVIC no latíssimo na pegada pronada. Como excêntricas lentas geram alta tensão por rep (Franchi et al., 2017), 3–5 reps com 90s de descanso maximizam ganho de força sem destruir a técnica.",
+        cues: ["Use a cadeira com calma para colocar o queixo acima da barra.", "Tire os pés da cadeira, segure 1s no topo e desça freando em 4 segundos reais."],
+        effect: "Alargamento dorsal e construção real de força para barra livre."
       },
       {
         id: "mon_3",
-        name: "Flexão de Braço Progressiva",
-        equip: "Peso corporal",
+        name: "Flexão Inclinada Progressiva (Sofá/Mesa → Chão)",
+        equip: "Sofá, mesa firme ou chão",
         sets: 3,
-        reps: 10,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–15 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "5–8 reps (mãos elevadas)",
+        rir: "RIR 2–3",
+        restSec: 90,
         animKey: "pushup",
         muscles: ["chest", "front_delts", "triceps", "abs"],
-        progressions: ["Mãos elevadas (se < 6 reps)", "Flexão padrão no chão", "Flexão com pausa 2s embaixo ou mochila nas costas"],
-        why: "Kikuchi & Nakazato (2017) e Calatayud et al. (2015) mostraram hipertrofia e ativação equivalentes ao supino reto quando próxima da falha.",
-        cues: ["Cotovelos a ~45 graus do tronco.", "Glúteos e abdômen firmes impedindo a lombar de cair."],
-        effect: "Desenvolvimento de peitoral e tríceps."
+        progressions: ["Mãos na mesa/bancada (~45% do peso)", "Mãos no sofá/cadeira firme (~55% do peso)", "Flexão padrão no chão (~64% do peso)"],
+        why: "Ebben et al. (2011) mostraram que apoiar as mãos em superfície elevada reduz a carga de ~64% para ~41–50% do peso corporal, permitindo técnica limpa e hipertrofia equivalente (Kikuchi & Nakazato, 2017) sem travar em 2–3 reps.",
+        cues: ["Apoie as mãos em um sofá ou mesa firme, corpo reto dos calcanhares à cabeça.", "Cotovelos a ~45° do tronco; desça controlado e empurre firme."],
+        effect: "Ganho seguro de peitoral e tríceps com progressão realista."
       },
       {
         id: "mon_4",
         name: "Remada no Batente da Porta (ou Toalha)",
         equip: "Batente de porta ou toalha",
         sets: 3,
-        reps: 12,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10–15 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "6–10 reps",
+        rir: "RIR 2",
+        restSec: 75,
         animKey: "band_row",
         muscles: ["upper_back", "lats", "rear_delts", "biceps"],
-        progressions: ["Pés mais longe da porta (mais leve)", "Pés mais à frente (corpo mais inclinado)", "Pausa 1s apertando as escápulas"],
-        why: "Substitui o elástico longo com carga real do próprio corpo em tração horizontal, corrigindo ombros enrolados à frente.",
+        progressions: ["Pés mais atrás (mais leve)", "Pés mais à frente (corpo mais inclinado)", "Pausa 1s apertando as escápulas"],
+        why: "Tração horizontal com peso corporal ajustável pela inclinação dos pés, fortalecendo romboides e trapézio médio para reverter ombros protusos.",
         cues: ["Segure os dois lados do batente (ou uma toalha firme) e incline o tronco para trás.", "Puxe o peito para frente apertando as escápulas."],
         effect: "Espessura de costas médias e retração dos ombros."
       },
       {
         id: "mon_5",
-        name: "Flexão Pike (Ombros)",
+        name: "Flexão Pike Adaptada (Ombros)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–12 reps",
-        rir: "RIR 1",
-        restSec: 30,
+        targetLabel: "5–8 reps (joelhos)",
+        rir: "RIR 2",
+        restSec: 75,
         animKey: "lateral_raise",
         muscles: ["side_delts", "front_delts", "upper_back"],
-        progressions: ["Joelhos apoiados em V invertido", "Flexão Pike padrão no chão", "Pés elevados na cadeira ou pausa 1s embaixo"],
-        why: "Como o Mini Band curto não permite elevação lateral em pé, a Flexão Pike sobrecarrega deltoides sem precisar de elástico longo.",
-        cues: ["Forme um V invertido com o quadril alto e leve a cabeça à frente rumo ao chão.", "Empurre firme controlando a descida por 2 segundos."],
-        effect: "Desenvolvimento e largura dos ombros."
+        progressions: ["Joelhos apoiados no chão em V invertido", "Flexão Pike padrão no chão", "Pausa 1s embaixo ou pés elevados"],
+        why: "Começar com joelhos apoiados e 2 séries evita sobrecarga precoce nos ombros e tríceps logo após a flexão, mantendo estímulo limpo em deltoides.",
+        cues: ["Apoie os joelhos formando um V invertido suave e leve a testa à frente das mãos.", "Empurre firme controlando a descida por 2,5 segundos."],
+        effect: "Desenvolvimento seguro e largura dos ombros."
       },
       {
         id: "mon_6",
         name: "Rotação Externa c/ Mini Band (Punhos)",
         equip: "Mini Band",
-        sets: 3,
-        reps: 14,
+        sets: 2,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "12–15 reps",
-        rir: "RIR 2",
-        restSec: 30,
+        targetLabel: "8–12 reps",
+        rir: "RIR 2–3",
+        restSec: 60,
         animKey: "face_pull",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Mini Band nos punhos cotovelos junto ao corpo", "Braços elevados a 90° abrindo o elástico", "Pausa 2s na abertura máxima"],
-        why: "Aproveita perfeitamente o tamanho curto do Mini Band para fortalecer deltoide posterior e rotadores externos sem ancoragem.",
+        why: "Aproveita o tamanho curto do Mini Band para fortalecer deltoide posterior e manguito rotador sem fadigar o resto do treino.",
         cues: ["Passe o Mini Band ao redor dos punhos mantendo antebraços paralelos.", "Afaste as mãos para fora puxando as escápulas para trás."],
         effect: "Corrige rotação interna dos ombros."
       },
@@ -2079,16 +2079,16 @@ const WORKOUT_PLAN = [
         name: "Rosca Concentrada c/ Mini Band",
         equip: "Mini Band",
         sets: 2,
-        reps: 12,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10–15 / braço",
-        rir: "RIR 1",
-        restSec: 30,
+        targetLabel: "8–10 / braço",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "band_curl",
         muscles: ["biceps", "forearms"],
-        progressions: ["Sentado com a banda sob o pé do mesmo lado", "Segurando a base na coxa oposta p/ tensão curta", "Pausa 2s no topo da contração"],
-        why: "Ancorar o Mini Band curto sentado próximo ao joelho gera tensão alta no bíceps sem precisar ficar em pé sobre o elástico.",
-        cues: ["Sentado, apoie o cotovelo na parte interna da coxa e segure a outra ponta sob o pé.", "Suba até o ombro e desça em 2 segundos."],
+        progressions: ["Sentado com a banda sob o pé do mesmo lado", "Segurando a base na coxa oposta p/ mais tensão", "Pausa 2s no topo da contração"],
+        why: "Ancorar o Mini Band sentado gera tensão curta eficiente no bíceps com baixo desgaste sistêmico.",
+        cues: ["Sentado, apoie o cotovelo na parte interna da coxa e prenda a outra ponta sob o pé.", "Suba até o ombro e desça controlado."],
         effect: "Definição e volume de braço."
       }
     ]
@@ -2101,23 +2101,23 @@ const WORKOUT_PLAN = [
     type: "strength",
     tag: "Lower A",
     title: "Lower A — Core e Correção Pélvica",
-    subtitle: "Foco direto na anteversão pélvica (APT) da foto: solta iliopsoas e fortalece glúteos, abdômen e pernas.",
-    estMin: 35,
-    met: 4.8,
+    subtitle: "Solta iliopsoas e fortalece pernas, glúteos e abdômen em volume sustentável para iniciante.",
+    estMin: 28,
+    met: 4.5,
     xp: 120,
-    scienceWhy: "Combinar alongamento de flexores do quadril + estabilização de core + glúteos reduz a APT em 2 a 6 graus e achata a projeção abdominal.",
+    scienceWhy: "Combinar mobilidade de flexores do quadril + estabilização de core + glúteos com descansos de 60–90s reduz a anteversão pélvica (APT) sem gerar DOMS incapacitante.",
     exercises: [
       {
         id: "tue_1",
         name: "Alongamento de Iliopsoas",
         equip: "Tapete ou chão",
         sets: 2,
-        reps: 40,
+        reps: 30,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 40,
+        durationSec: 30,
         perSide: true,
-        targetLabel: "40s / lado",
+        targetLabel: "30s / lado",
         rir: "Tensão moderada",
         restSec: 30,
         animKey: "hip_flexor_stretch",
@@ -2129,93 +2129,93 @@ const WORKOUT_PLAN = [
       },
       {
         id: "tue_2",
-        name: "Agachamento c/ Mini Band nos Joelhos (3-1-1)",
-        equip: "Mini Band nos joelhos",
+        name: "Agachamento Controlado (Peso Corporal / Mini Band)",
+        equip: "Peso corporal ou Mini Band",
         sets: 3,
-        reps: 12,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10–15 reps",
-        rir: "RIR 2",
-        restSec: 30,
+        targetLabel: "6–10 reps",
+        rir: "RIR 2–3",
+        restSec: 90,
         animKey: "squat",
         muscles: ["quads", "glutes", "abs"],
-        progressions: ["Peso corporal 3s descendo", "Mini Band logo acima dos joelhos", "Banda mais forte + pausa 2s embaixo"],
-        why: "Colocar o Mini Band logo acima dos joelhos (sem pisar embaixo) permite agachar livremente e aumenta o recrutamento de glúteo médio e quadríceps.",
-        cues: ["Coloque o Mini Band logo acima dos joelhos e empurre-os levemente para fora.", "Desça em 3 segundos, pause 1 segundo no paralelo e suba firme."],
-        effect: "Massa nas coxas, glúteo lateral e estabilidade pélvica."
+        progressions: ["Peso corporal descendo até cadeira atrás", "Livre peso corporal 3s descendo", "Mini Band logo acima dos joelhos"],
+        why: "3 séries de 6–10 reps lentas com 90s de descanso desenvolvem quadríceps e glúteos com técnica segura sem exaurir o fôlego de iniciantes.",
+        cues: ["Se quiser referência de profundidade, coloque uma cadeira atrás só para encostar leve.", "Desça em 3 segundos, pause curto embaixo e suba firme."],
+        effect: "Massa nas coxas, glúteos e estabilidade pélvica."
       },
       {
         id: "tue_3",
         name: "Elevação Pélvica c/ Mini Band nos Joelhos",
-        equip: "Mini Band nos joelhos",
+        equip: "Peso corporal ou Mini Band",
         sets: 3,
-        reps: 14,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "12–15 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "8–12 reps",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings", "abs"],
-        progressions: ["Sem banda com pausa 2s", "Mini Band acima dos joelhos", "Unilateral ou abrindo os joelhos no topo"],
-        why: "Glúteos fortes puxam a pelve para trás, corrigindo diretamente a anteversão vista na fotografia; o Mini Band nos joelhos amplifica a ativação.",
-        cues: ["Coloque o Mini Band acima dos joelhos e mantenha pressão para fora.", "Empurre pelos calcanhares e esmague os glúteos 2s no topo sem arquear a lombar."],
+        progressions: ["Sem banda com pausa 1–2s no topo", "Mini Band acima dos joelhos", "Pausa 2s abrindo os joelhos no topo"],
+        why: "Glúteos fortes puxam a pelve para trás, corrigindo diretamente a anteversão pélvica sem sobrecarregar a lombar.",
+        cues: ["Empurre pelos calcanhares e aperte os glúteos no topo sem arquear a lombar.", "Desça devagar controlando o movimento."],
         effect: "Reposiciona o quadril e fortalece glúteos."
       },
       {
         id: "tue_4",
         name: "Dead Bug (Controle Lombopélvico)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "8–10 / lado",
-        rir: "RIR 2",
-        restSec: 30,
+        targetLabel: "6–8 reps alternadas",
+        rir: "RIR 2–3",
+        restSec: 60,
         animKey: "dead_bug",
         muscles: ["abs"],
-        progressions: ["Apenas pernas alternadas", "Braço e perna opostos lentos", "Com Mini Band nos pés (resistência ao estender)"],
-        why: "Exercício padrão-ouro em revisões de estabilização para fortalecer o transverso abdominal sem sobrecarregar flexores do quadril.",
-        cues: ["Lombar colada no chão o tempo inteiro.", "Expire devagar enquanto estende braço e perna."],
-        effect: "Cria sustentação abdominal que reduz a hiperlordose."
+        progressions: ["Apenas pernas alternadas (joelhos 90°)", "Braço e perna opostos lentos", "Com Mini Band nos pés"],
+        why: "Exercício padrão-ouro para fortalecer o transverso abdominal mantendo a lombar neutra, sem sobrecarregar flexores do quadril.",
+        cues: ["Lombar colada no chão o tempo inteiro.", "Expire devagar enquanto estende uma perna (e braço oposto se conseguir)."],
+        effect: "Sustentação abdominal que reduz a hiperlordose."
       },
       {
         id: "tue_5",
-        name: "Terra Romeno Unilateral (Peso Corporal)",
+        name: "Terra Romeno B-Stance (Apoio Traseiro)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "8–12 / perna",
+        targetLabel: "6–8 / perna",
         rir: "RIR 2",
-        restSec: 30,
+        restSec: 75,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
-        progressions: ["Com ponta do pé de trás apoiada (apoio leve)", "Unilateral livre descendo em 3s", "Com pausa 2s no ponto alongado"],
-        why: "Sem precisar de elástico longo sob os pés, o RDL unilateral concentra o peso corporal inteiro em uma perna para fortalecer posteriores e equilibrar a pelve.",
-        cues: ["Joelho de apoio levemente flexionado e coluna neutra.", "Empurre o quadril para trás inclinando o tronco como uma gangorra."],
-        effect: "Fortalece posteriores da coxa, equilíbrio e protege a lombar."
+        progressions: ["Ponta do pé de trás apoiada no chão (B-Stance)", "Unilateral livre descendo em 3s", "Com pausa 2s no ponto alongado"],
+        why: "Apoiar a ponta do pé traseiro (B-Stance) remove a instabilidade excessiva em iniciantes, permitindo focar carga real nos posteriores da coxa.",
+        cues: ["Deixe 80% do peso na perna da frente e a ponta do pé de trás só equilibrando.", "Empurre o quadril para trás mantendo a coluna reta."],
+        effect: "Fortalece posteriores da coxa e protege a lombar."
       },
       {
         id: "tue_6",
-        name: "Finalizador: Corda Ritmada",
+        name: "Finalizador: Corda Leve (Adaptação)",
         equip: "Corda de pular",
         sets: 1,
-        reps: 5,
+        reps: 4,
         repUnit: "rounds",
         mode: "interval",
-        targetLabel: "5 × 30s/30s",
-        rir: "RPE 6/10",
-        restSec: 30,
+        targetLabel: "4 × 20s/40s",
+        rir: "RPE 5–6/10",
+        restSec: 40,
         isInterval: true,
-        workSec: 30,
-        intervalRestSec: 30,
-        rounds: 5,
+        workSec: 20,
+        intervalRestSec: 40,
+        rounds: 4,
         animKey: "jump_rope",
         muscles: ["calves", "quads", "forearms"],
-        progressions: ["Passo alternado leve", "Pulo básico 2 pés", "5 rounds contínuos"],
-        why: "Adiciona gasto calórico (~8,3 METs) em 5 minutos sem gerar fadiga para o treino de quinta.",
-        cues: ["Saltos baixos (2–3 cm do chão) girando pelos punhos."],
-        effect: "Condicionamento e recomposição."
+        progressions: ["4 × 20s/40s (adaptação tendínea)", "5 × 25s/35s", "6 × 30s/30s"],
+        why: "Warden et al. (2014) e Bohm et al. (2015) mostram que tendões e tíbia adaptam-se mais devagar que o fôlego em sedentários; começar com 80s totais de salto protege contra canelite.",
+        cues: ["Saltos baixos (2 cm do chão) girando pelos punhos; nos 40s de pausa, caminhe devagar."],
+        effect: "Coordenação e adaptação segura dos tornozelos e panturrilhas."
       }
     ]
   },
@@ -2226,24 +2226,24 @@ const WORKOUT_PLAN = [
     name: "Quarta",
     type: "active_recovery",
     tag: "Ativa 1",
-    title: "Recuperação Ativa 1 — Corda e Postura",
-    subtitle: "Fluxo sanguíneo, gasto calórico e correção postural enquanto os músculos de Seg/Ter se recuperam.",
-    estMin: 30,
-    met: 7.5,
+    title: "Recuperação Ativa 1 — Corda Leve e Postura",
+    subtitle: "Cardio intervalado progressivo seguro para tendões + reeducação postural enquanto Seg/Ter se recuperam.",
+    estMin: 22,
+    met: 6.5,
     xp: 100,
-    scienceWhy: "Treinar pesado o mesmo músculo todo dia gera fadiga acumulada. A recuperação ativa melhora a circulação e corrige postura sem atrapalhar a síntese proteica.",
+    scienceWhy: "Aumentar o impacto da corda aos poucos evita canelite e tendinite de Aquiles em iniciantes (Hreljac, 2004), mantendo o gasto calórico e o reparo muscular em alta.",
     exercises: [
       {
         id: "wed_1",
         name: "Abertura de Peitoral na Porta",
         equip: "Batente de porta",
         sets: 2,
-        reps: 45,
+        reps: 30,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 45,
+        durationSec: 30,
         perSide: true,
-        targetLabel: "45s / lado",
+        targetLabel: "30s / lado",
         rir: "Suave",
         restSec: 30,
         animKey: "chest_door_stretch",
@@ -2255,62 +2255,62 @@ const WORKOUT_PLAN = [
       },
       {
         id: "wed_2",
-        name: "Corda Progressiva (Zona 2)",
+        name: "Corda Progressiva Iniciante (Zona 2)",
         equip: "Corda de pular",
         sets: 1,
-        reps: 15,
+        reps: 8,
         repUnit: "rounds",
         mode: "interval",
-        targetLabel: "15 rounds",
-        rir: "Moderado",
-        restSec: 25,
+        targetLabel: "8 × 20s/40s",
+        rir: "Moderado (RPE 6)",
+        restSec: 40,
         isInterval: true,
-        workSec: 35,
-        intervalRestSec: 25,
-        rounds: 15,
+        workSec: 20,
+        intervalRestSec: 40,
+        rounds: 8,
         animKey: "jump_rope",
         muscles: ["calves", "forearms", "abs"],
-        progressions: ["25s pulo / 35s descanso", "40s pulo / 20s descanso", "50s pulo / 10s descanso"],
-        why: "Entre 8,3 e 11,8 METs no Compendium of Physical Activities, gerando alto gasto energético e melhora cardiovascular rápida.",
-        cues: ["Pouse leve na ponta/meio do pé. Se tropeçar, recomece sem pausar o relógio."],
-        effect: "Gasto calórico elevado e combate direto ao sedentarismo."
+        progressions: ["8 × 20s pulo / 40s caminhada", "10 × 25s pulo / 35s pausa", "12 × 30s pulo / 30s pausa"],
+        why: "Começar com ~2m40s de salto efetivo diluídos em 8 minutos entrega estímulo aeróbico real (~8–10 METs) respeitando a adaptação óssea e tendínea de iniciantes.",
+        cues: ["Pouse leve na ponta/meio do pé. Se tropeçar, respire e retome sem pressa."],
+        effect: "Melhora cardiovascular sem dor nas canelas."
       },
       {
         id: "wed_3",
         name: "Chin Tucks na Parede",
         equip: "Parede",
-        sets: 3,
-        reps: 36,
+        sets: 2,
+        reps: 30,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 36,
-        targetLabel: "36s (12 × 3s)",
+        durationSec: 30,
+        targetLabel: "30s (10 × 3s)",
         rir: "Técnico",
-        restSec: 30,
+        restSec: 45,
         animKey: "chin_tuck",
         muscles: ["neck", "upper_back"],
         progressions: ["Costas na parede segurando 3s", "Segurando 5s por rep"],
-        why: "Fortalece flexores cervicais profundos, reduzindo a cabeça projetada para frente visível no perfil lateral.",
+        why: "Fortalece flexores cervicais profundos, reduzindo a cabeça projetada para frente.",
         cues: ["Deslize o queixo reto para trás na horizontal encostando a nuca na parede."],
-        effect: "Alinhamento cervical e ganho aparente de altura."
+        effect: "Alinhamento cervical e postura ereta."
       },
       {
         id: "wed_4",
         name: "Dead Hang (Suspensão na Barra)",
         equip: "Barra de porta",
-        sets: 3,
-        reps: 30,
+        sets: 2,
+        reps: 20,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 30,
-        targetLabel: "20–40s",
+        durationSec: 20,
+        targetLabel: "15–25s",
         rir: "Antes de soltar",
-        restSec: 30,
+        restSec: 60,
         animKey: "dead_hang",
         muscles: ["forearms", "lats", "upper_back"],
-        progressions: ["Pés tocando leve no chão", "Suspensão total"],
-        why: "Descomprime discos vertebrais e constrói força de pegada para evoluir na barra fixa.",
-        cues: ["Relaxe os ombros deixando o tronco alongar e respire fundo."],
+        progressions: ["Pés tocando leve no chão/cadeira", "Suspensão total 20s", "Suspensão total 30–40s"],
+        why: "Descomprime discos vertebrais e desenvolve força de pegada de forma progressiva sem irritar tendões dos dedos.",
+        cues: ["Se a pegada cansar cedo, encoste a ponta dos pés na cadeira para aliviar parte do peso."],
         effect: "Alívio espinhal e antebraços mais fortes."
       },
       {
@@ -2318,12 +2318,12 @@ const WORKOUT_PLAN = [
         name: "Iliopsoas + Respiração Lenta",
         equip: "Tapete ou chão",
         sets: 2,
-        reps: 45,
+        reps: 35,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 45,
+        durationSec: 35,
         perSide: true,
-        targetLabel: "45s / lado",
+        targetLabel: "35s / lado",
         rir: "Relaxado",
         restSec: 30,
         animKey: "hip_flexor_stretch",
@@ -2342,132 +2342,132 @@ const WORKOUT_PLAN = [
     name: "Quinta",
     type: "strength",
     tag: "Upper B",
-    title: "Upper B — Peito Superior e Braços",
-    subtitle: "Segunda dose semanal de tronco superior (Schoenfeld 2019: frequência 2x/sem otimiza o volume).",
-    estMin: 38,
-    met: 5.0,
+    title: "Upper B — Peito, Costas e Braços",
+    subtitle: "Segunda dose semanal (Schoenfeld 2019) sem empilhar variações avançadas de flexão no mesmo dia.",
+    estMin: 28,
+    met: 4.8,
     xp: 120,
-    scienceWhy: "Após 48–72h desde segunda, o tronco superior está pronto para novo pico de síntese proteica com foco em peito superior, bíceps e tríceps.",
+    scienceWhy: "Após 48–72h de segunda, o tronco superior está pronto para novo estímulo com Chin-Up negativas (96% MVIC bíceps — Youdas 2010) e empurrar ajustado ao nível iniciante.",
     exercises: [
       {
         id: "thu_1",
         name: "Rotação Externa Leve c/ Mini Band",
         equip: "Mini Band",
         sets: 2,
-        reps: 12,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "12 reps",
+        targetLabel: "10 reps leves",
         rir: "RIR 4",
-        restSec: 30,
+        restSec: 45,
         animKey: "face_pull",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Mini Band nos punhos cotovelos a 90°", "Pausa 2s aberto"],
-        why: "Aquece o manguito rotador antes de flexões declinadas e barra supinada usando a resistência curta do Mini Band.",
+        why: "Aquece o manguito rotador antes da barra supinada e das flexões.",
         cues: ["Cotovelos junto às costelas e rotação externa limpa dos antebraços."],
         effect: "Estabilidade segura de ombros."
       },
       {
         id: "thu_2",
-        name: "Chin-Up (Barra Supinada — Negativas / Livre)",
+        name: "Chin-Up Supinado (Negativas 4s c/ Cadeira)",
         equip: "Barra de porta + cadeira",
         sets: 3,
-        reps: 8,
+        reps: 5,
         repUnit: "reps",
-        targetLabel: "6–10 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "4–6 reps (4s descida)",
+        rir: "RIR 2",
+        restSec: 90,
         animKey: "chinup",
         muscles: ["biceps", "lats", "forearms"],
-        progressions: ["Apoio leve dos pés na cadeira", "Negativas lentas 4s (descer devagar)", "Chin-up livre"],
-        why: "Youdas et al. (2010) mostraram até 96% MVIC no bíceps braquial com a pegada supinada, somada a forte recrutamento dorsal.",
-        cues: ["Palmas voltadas para você na largura dos ombros; use cadeira para subir se precisar.", "Leve o peito rumo à barra e desça controlado em 3–4 segundos."],
-        effect: "Ganho rápido de bíceps e dorsais."
+        progressions: ["Negativas lentas 4s subindo na cadeira", "Pausa 1s no topo + descida em 4–5s", "Chin-up livre + negativas"],
+        why: "Youdas et al. (2010) mostraram até 96% MVIC no bíceps com pegada supinada. 3×4–6 negativas lentas com 90s de descanso geram ótimo estímulo de bíceps e dorsal sem fadiga central excessiva.",
+        cues: ["Palmas viradas para você na largura dos ombros; use a cadeira para posicionar o queixo acima da barra.", "Segure 1s no topo e desça freando em 4 segundos reais."],
+        effect: "Ganho sólido de bíceps e dorsais."
       },
       {
         id: "thu_3",
-        name: "Flexão Declinada (Pés Elevados)",
-        equip: "Cadeira ou sofá",
+        name: "Flexão Inclinada Baixa (Sofá → Chão → Declinada)",
+        equip: "Sofá, degrau ou chão",
         sets: 3,
-        reps: 10,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–14 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "5–8 reps (mãos elevadas)",
+        rir: "RIR 2–3",
+        restSec: 90,
         animKey: "decline_pushup",
         muscles: ["chest", "front_delts", "triceps", "abs"],
-        progressions: ["Flexão padrão no chão", "Pés em degrau baixo", "Pés na cadeira (foco peito superior)"],
-        why: "Elevar os pés aumenta a carga relativa e direciona tensão para o peitoral clavicular (superior).",
-        cues: ["Corpo em linha reta sem deixar o quadril afundar.", "Desça controlado até quase tocar o peito."],
-        effect: "Preenche a parte alta do peitoral."
+        progressions: ["Mãos no sofá/degrau (mais acessível)", "Flexão padrão no chão", "Pés elevados (declinada — só após 3×12 no chão)"],
+        why: "Flexão declinada carrega ~75% do peso corporal (Ebben et al., 2011) — pesada demais para iniciantes. Começar com mãos elevadas e abaixar a altura gradualmente garante sobrecarga progressiva real.",
+        cues: ["Corpo em linha reta sem deixar o quadril afundar.", "Desça controlado em 2,5s e empurre firme."],
+        effect: "Desenvolvimento consistente de peitoral."
       },
       {
         id: "thu_4",
         name: "Pull-Apart c/ Mini Band (Volume Postural)",
         equip: "Mini Band",
-        sets: 3,
-        reps: 18,
+        sets: 2,
+        reps: 12,
         repUnit: "reps",
-        targetLabel: "15–20 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "10–15 reps",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "band_pull_apart",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Mini Band nas mãos", "Mini Band nos punhos c/ pausa 1s", "Banda média ou pausa 2s"],
-        why: "Alto volume de retração escapular com o Mini Band curto compensa horas no computador/celular.",
+        why: "Retração escapular controlada para compensar horas no computador/celular.",
         cues: ["Mini Band entre as mãos/punhos; abra mantendo ombros baixos até alinhar os braços."],
         effect: "Melhora sustentação postural diária."
       },
       {
         id: "thu_5",
-        name: "Flexão Pike (2ª Dose)",
+        name: "Flexão Pike Adaptada (2ª Dose)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–12 reps",
-        rir: "RIR 1",
-        restSec: 30,
+        targetLabel: "5–8 reps (joelhos)",
+        rir: "RIR 2",
+        restSec: 75,
         animKey: "lateral_raise",
         muscles: ["side_delts", "front_delts"],
-        progressions: ["Joelhos apoiados em V", "Flexão Pike no chão", "Pés elevados ou pausa 1s embaixo"],
-        why: "Ombros respondem muito bem a 2 estímulos semanais com carga corporal real em cadeia fechada.",
-        cues: ["Quadril alto formando um V invertido e desça em 2 segundos."],
-        effect: "Contorno arredondado e largo dos ombros."
+        progressions: ["Joelhos apoiados em V invertido", "Flexão Pike no chão", "Pausa 1s embaixo"],
+        why: "Segunda dose semanal para ombros em volume moderado (2 séries) para preservar qualidade técnica.",
+        cues: ["Joelhos apoiados, quadril alto e desça controlado por 2,5 segundos."],
+        effect: "Contorno e força dos ombros."
       },
       {
         id: "thu_6",
-        name: "Flexão Diamante (Tríceps)",
-        equip: "Peso corporal",
-        sets: 3,
-        reps: 10,
+        name: "Flexão Fechada Inclinada (Tríceps)",
+        equip: "Sofá, mesa firme ou chão",
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–12 reps",
-        rir: "RIR 1",
-        restSec: 30,
+        targetLabel: "6–8 reps (mãos elevadas)",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "triceps_pushdown",
         muscles: ["triceps", "chest"],
-        progressions: ["Mãos fechadas em cima da cama/cadeira", "Com joelhos apoiados", "Flexão diamante completa no chão"],
-        why: "O tríceps compõe ~2/3 do volume do braço; com as mãos juntas, a flexão diamante isola tríceps sem depender de banda longa na barra.",
-        cues: ["Forme um triângulo com polegares e indicadores na altura do peito.", "Mantenha cotovelos apontando para trás e desça em 2 segundos."],
-        effect: "Volume visível no braço de perfil."
+        progressions: ["Mãos próximas no sofá/mesa", "Com joelhos apoiados no chão", "Flexão diamante completa no chão"],
+        why: "Cogley et al. (2005) mostraram maior ativação de tríceps com mãos próximas; fazer inclinado no sofá/mesa dá o mesmo foco sem sobrecarregar os cotovelos de iniciantes.",
+        cues: ["Mãos um pouco mais fechadas que os ombros no sofá/mesa, cotovelos apontando para trás.", "Desça controlado em 2,5s e estenda firme."],
+        effect: "Volume seguro no tríceps sem dor articular."
       },
       {
         id: "thu_7",
         name: "Prancha RKC (Alta Tensão)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 30,
+        sets: 2,
+        reps: 20,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 30,
-        targetLabel: "25–35s",
-        rir: "Tensão máxima",
-        restSec: 30,
+        durationSec: 20,
+        targetLabel: "15–25s tensão firme",
+        rir: "Técnica limpa",
+        restSec: 60,
         animKey: "rkc_plank",
         muscles: ["abs", "glutes"],
-        progressions: ["Prancha joelhos c/ retroversão", "Prancha padrão", "Prancha RKC puxando cotovelos rumo aos pés"],
-        why: "Gera mais que o dobro de ativação abdominal que a prancha passiva ao combinar retroversão pélvica e contração de glúteos.",
-        cues: ["Aperte glúteos forte e tente puxar os cotovelos em direção aos pés sem movê-los."],
+        progressions: ["Prancha joelhos c/ retroversão", "Prancha RKC 20s (glúteos firmes)", "Prancha RKC 30s puxando cotovelos p/ pés"],
+        why: "Schoenfeld et al. (2014) demonstraram >2× mais ativação abdominal na prancha RKC do que na passiva — por isso séries curtas de 15–25s com qualidade máxima superam pranchas longas com lombar caída.",
+        cues: ["Aperte glúteos forte, encaixe o quadril e puxe os cotovelos em direção aos pés sem movê-los."],
         effect: "Estabilidade abdominal contra anteversão pélvica."
       }
     ]
@@ -2480,22 +2480,22 @@ const WORKOUT_PLAN = [
     type: "strength",
     tag: "Lower B",
     title: "Lower B — Unilateral e Abdômen",
-    subtitle: "Segunda sessão inferior: força unilateral nas pernas, glúteos e abdômen inferior na barra.",
-    estMin: 36,
-    met: 5.2,
+    subtitle: "Força unilateral com progressões acessíveis, sem exigir equilíbrio avançado ou pegada esgotada.",
+    estMin: 26,
+    met: 4.8,
     xp: 120,
-    scienceWhy: "O Agachamento Búlgaro hipertrofia quadríceps/glúteo da perna da frente enquanto alonga o flexor do quadril da perna traseira.",
+    scienceWhy: "Trabalho unilateral corrige assimetrias e alonga flexores do quadril dinamicamente; 2 séries bem descansadas (60–90s) evitam fadiga excessiva nas pernas de iniciantes.",
     exercises: [
       {
         id: "fri_1",
         name: "Ponte de Glúteo (Ativação)",
         equip: "Peso corporal",
         sets: 2,
-        reps: 12,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "12 reps",
+        targetLabel: "10 reps leves",
         rir: "RIR 4",
-        restSec: 30,
+        restSec: 45,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings"],
         progressions: ["Ritmo controlado", "Pausa 2s no topo"],
@@ -2505,87 +2505,87 @@ const WORKOUT_PLAN = [
       },
       {
         id: "fri_2",
-        name: "Agachamento Búlgaro",
-        equip: "Cadeira ou sofá",
-        sets: 3,
-        reps: 10,
+        name: "Afundo Estático / Búlgaro Assistido",
+        equip: "Chão, parede ou sofá",
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–12 / perna",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "6–8 / perna",
+        rir: "RIR 2–3",
+        restSec: 90,
         animKey: "bulgarian_split",
         muscles: ["quads", "glutes"],
-        progressions: ["Apoio leve de mão na parede", "Livre com peso corporal", "Pausa 2s embaixo ou mochila nas costas"],
-        why: "Alto estímulo unilateral de coxa e glúteo sem comprimir a coluna lombar.",
-        cues: ["Peito do pé de trás apoiado no sofá.", "Desça o joelho de trás rumo ao chão mantendo o tronco estável."],
-        effect: "Pernas proporcionais e alongamento dinâmico de psoas."
+        progressions: ["Afundo estático (2 pés no chão)", "Búlgaro c/ mão apoiada na parede", "Búlgaro livre com pé no sofá"],
+        why: "O Búlgaro livre é muito intenso para iniciantes; começar com Afundo Estático (ou Búlgaro segurando na parede) constrói força unilateral de coxa e glúteo com total segurança.",
+        cues: ["Dê um passo largo (ou apoie o pé traseiro no sofá segurando na parede).", "Desça o joelho de trás rumo ao chão em 3s mantendo o tronco estável."],
+        effect: "Pernas fortes e alongamento dinâmico de psoas."
       },
       {
         id: "fri_3",
-        name: "Elevação Pélvica Unilateral",
+        name: "Elevação Pélvica Unilateral (ou Bilateral)",
         equip: "Peso corporal ou Mini Band",
-        sets: 3,
-        reps: 12,
+        sets: 2,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10–14 / lado",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "8–10 / lado",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings"],
-        progressions: ["Bilateral c/ Mini Band nos joelhos", "Unilateral livre", "Unilateral c/ Mini Band acima dos joelhos"],
-        why: "Corrige assimetrias pélvicas e dobra o estímulo relativo em cada glúteo.",
-        cues: ["Mantenha os dois lados do quadril nivelados."],
+        progressions: ["Bilateral c/ Mini Band nos joelhos", "Unilateral livre", "Unilateral c/ pausa 2s no topo"],
+        why: "Corrige assimetrias pélvicas com volume controlado e 60s de descanso.",
+        cues: ["Mantenha os dois lados do quadril nivelados sem rodar a pelve."],
         effect: "Estabilidade e força pélvica."
       },
       {
         id: "fri_4",
-        name: "Terra Romeno Unilateral (2ª Dose)",
+        name: "Terra Romeno B-Stance (2ª Dose)",
         equip: "Peso corporal",
-        sets: 3,
-        reps: 12,
+        sets: 2,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10–12 / perna",
+        targetLabel: "6–8 / perna",
         rir: "RIR 2",
-        restSec: 30,
+        restSec: 75,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
-        progressions: ["Com ponta do pé de trás apoiada", "Unilateral livre descendo em 3s"],
-        why: "Segunda dose semanal para posteriores de coxa e equilíbrio anti-APT sem precisar esticar banda longa.",
-        cues: ["Empurre o quadril para trás mantendo joelho de apoio macio e coluna neutra."],
+        progressions: ["Com ponta do pé de trás apoiada (B-Stance)", "Unilateral livre descendo em 3s"],
+        why: "Segunda dose semanal para posteriores de coxa e equilíbrio anti-APT.",
+        cues: ["Empurre o quadril para trás mantendo joelho da frente macio e coluna neutra."],
         effect: "Cadeia posterior resistente."
       },
       {
         id: "fri_5",
-        name: "Elevação de Joelhos na Barra",
-        equip: "Barra de porta",
-        sets: 3,
-        reps: 10,
+        name: "Elevação de Joelhos (Chão → Barra)",
+        equip: "Tapete ou barra de porta",
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "8–12 reps",
-        rir: "RIR 1–2",
-        restSec: 30,
+        targetLabel: "6–8 reps",
+        rir: "RIR 2",
+        restSec: 75,
         animKey: "hanging_knee_raise",
         muscles: ["abs", "forearms"],
-        progressions: ["No chão (reverse crunch)", "Na barra até 90°", "Na barra enrolando o cóccix p/ cima"],
-        why: "Enrolar a pelve no topo garante trabalho real do reto abdominal em vez de sobrecarregar os flexores do quadril.",
-        cues: ["No final da subida, gire o quadril tentando apontar o glúteo à frente.", "Desça sem balançar."],
+        progressions: ["Deitado no chão (reverse crunch)", "Na barra elevando joelhos até 90°", "Na barra enrolando o cóccix p/ cima"],
+        why: "Se a pegada cansar na barra antes do abdômen, começar pelo reverse crunch no chão garante estímulo real no reto abdominal sem falhar o antebraço.",
+        cues: ["Enrole levemente o quadril no topo sem balançar o corpo.", "Desça controlado e pause 1s embaixo para zerar o embalo."],
         effect: "Fortalecimento do abdômen inferior."
       },
       {
         id: "fri_6",
-        name: "Panturrilha Unilateral no Degrau",
-        equip: "Degrau ou livro firme",
-        sets: 3,
-        reps: 16,
+        name: "Panturrilha Bilateral → Unilateral",
+        equip: "Chão ou degrau firme",
+        sets: 2,
+        reps: 10,
         repUnit: "reps",
-        targetLabel: "15–20 / lado",
-        rir: "RIR 1",
-        restSec: 30,
+        targetLabel: "10–12 reps (pausa embaixo)",
+        rir: "RIR 2",
+        restSec: 60,
         animKey: "calf_raise",
         muscles: ["calves"],
-        progressions: ["Bilateral no chão", "Unilateral no chão", "No degrau com pausa 2s embaixo"],
-        why: "Pausar no ponto alongado (calcanhar baixo) gera mais hipertrofia nas panturrilhas do que quicar rápido.",
-        cues: ["Desça por 2s, pause 1–2s embaixo e suba no máximo."],
+        progressions: ["Bilateral no chão/degrau", "Unilateral segurando na parede", "Unilateral no degrau c/ pausa 2s"],
+        why: "Pausar no ponto alongado gera mais hipertrofia nas panturrilhas (Kassiano et al., 2023) e 2×10 evita dor extrema ao caminhar nas primeiras semanas.",
+        cues: ["Desça em 2,5s, pause 1,5s no fundo e suba no máximo."],
         effect: "Panturrilhas firmes e tornozelo protegido para a corda."
       }
     ]
@@ -2598,85 +2598,85 @@ const WORKOUT_PLAN = [
     type: "active_recovery",
     tag: "Ativa 2",
     title: "Recuperação Ativa 2 — Corda e Escápulas",
-    subtitle: "Cardio intervalado leve e controle escapular na parede e na barra.",
-    estMin: 30,
-    met: 8.2,
+    subtitle: "Cardio intervalado acessível para iniciantes e controle escapular leve.",
+    estMin: 20,
+    met: 6.8,
     xp: 100,
-    scienceWhy: "Fecha a semana com gasto calórico alto via corda e reeducação postural integrada sem atrapalhar o reparo muscular de sexta.",
+    scienceWhy: "Fecha a semana com estímulo cardiovascular progressivo sem sobrecarregar tendões nem prejudicar o reparo muscular de sexta.",
     exercises: [
       {
         id: "sat_1",
-        name: "Aquecimento Ritmado de Corda",
+        name: "Aquecimento Leve (Marcha / Corda Suave)",
         equip: "Corda de pular",
         sets: 1,
-        reps: 180,
+        reps: 60,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 180,
-        targetLabel: "3 min leves",
+        durationSec: 60,
+        targetLabel: "1 min leve",
         rir: "Leve",
-        restSec: 30,
+        restSec: 45,
         animKey: "jump_rope",
         muscles: ["calves", "forearms"],
-        progressions: ["Passo alternado", "Pulo contínuo leve"],
-        why: "Eleva temperatura articular com segurança.",
+        progressions: ["Marcha/passo alternado sem pressa", "Pulo contínuo leve"],
+        why: "Eleva temperatura articular e lubrifica tornozelos sem cansar antes dos rounds.",
         cues: ["Ritmo leve mantendo respiração confortável."],
-        effect: "Preparação articular."
+        effect: "Preparação articular segura."
       },
       {
         id: "sat_2",
-        name: "Corda Intervalado Fartlek",
+        name: "Corda Intervalado Iniciante",
         equip: "Corda de pular",
         sets: 1,
-        reps: 14,
+        reps: 8,
         repUnit: "rounds",
         mode: "interval",
-        targetLabel: "14 × 30s/30s",
-        rir: "RPE 7/10",
-        restSec: 30,
+        targetLabel: "8 × 25s/35s",
+        rir: "RPE 6/10",
+        restSec: 35,
         isInterval: true,
-        workSec: 30,
-        intervalRestSec: 30,
-        rounds: 14,
+        workSec: 25,
+        intervalRestSec: 35,
+        rounds: 8,
         animKey: "jump_rope",
         muscles: ["calves", "quads", "abs", "forearms"],
-        progressions: ["10 rounds (20s/40s)", "14 rounds (30s/30s)", "14 rounds (40s/20s)"],
-        why: "Alternar 30s de corda (~11,2 METs) com 30s de caminhada no lugar eleva gasto calórico e VO2max em 14 minutos.",
-        cues: ["Nos 30s de pausa, continue caminhando pelo cômodo."],
-        effect: "Acelera definição e condicionamento."
+        progressions: ["8 rounds (25s/35s)", "10 rounds (30s/30s)", "12 rounds (35s/25s)"],
+        why: "Alternar 25s de corda com 35s de caminhada no lugar eleva o condicionamento cardiovascular em 8 minutos sem excesso de impacto para sedentários.",
+        cues: ["Nos 35s de pausa, caminhe devagar pelo cômodo respirando pelo nariz."],
+        effect: "Condicionamento progressivo e gasto calórico seguro."
       },
       {
         id: "sat_3",
         name: "Wall Angels (Anjos na Parede)",
         equip: "Parede",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "10 reps lentas",
+        targetLabel: "8 reps lentas",
         rir: "Controle técnico",
-        restSec: 30,
+        restSec: 45,
         animKey: "wall_angels",
         muscles: ["upper_back", "rear_delts", "abs"],
         progressions: ["Pés a 20cm da parede", "Pés a 10cm mantendo lombar e mãos encostadas"],
         why: "Integra correção de lombar (retroversão) e rotação externa dos ombros ao mesmo tempo.",
-        cues: ["Encoste lombar, meio das costas, nuca e costas das mãos na parede.", "Deslize os braços em Y sem descolar a lombar."],
+        cues: ["Encoste lombar, meio das costas, nuca e costas das mãos na parede.", "Deslize os braços em Y devagar sem descolar a lombar."],
         effect: "Reeducação postural global perceptível na hora."
       },
       {
         id: "sat_4",
         name: "Scapular Pulls na Barra",
         equip: "Barra de porta",
-        sets: 3,
-        reps: 10,
+        sets: 2,
+        reps: 6,
         repUnit: "reps",
-        targetLabel: "10–12 reps",
+        targetLabel: "6–8 reps",
         rir: "RIR 2",
-        restSec: 30,
+        restSec: 60,
         animKey: "scapular_pull",
         muscles: ["upper_back", "lats", "forearms"],
-        progressions: ["Pé leve na cadeira", "Sem apoio (braços retos)", "Pausa 2s no topo"],
-        why: "Isola o trapézio inferior e constrói o início de força para a barra fixa sem elástico.",
-        cues: ["Braços 100% retos; puxe apenas os ombros para longe das orelhas."],
+        progressions: ["Ponta do pé na cadeira", "Sem apoio (braços retos)", "Pausa 2s no topo"],
+        why: "Isola o trapézio inferior e fortalece o início da puxada da barra fixa sem fadigar os braços.",
+        cues: ["Braços 100% retos; puxe apenas os ombros para baixo, longe das orelhas."],
         effect: "Estabilidade escapular e postura mais alta."
       }
     ]
@@ -2689,8 +2689,8 @@ const WORKOUT_PLAN = [
     type: "rest",
     tag: "Reset",
     title: "Domingo — Reset Fisiológico",
-    subtitle: "Mobilidade suave de 15 minutos ou descanso consciente validado para consolidação semanal.",
-    estMin: 15,
+    subtitle: "Mobilidade suave de 12 minutos ou descanso consciente validado para consolidação semanal.",
+    estMin: 12,
     met: 2.5,
     xp: 60,
     scienceWhy: "O descanso planejado restaura o sistema nervoso central, normaliza o cortisol e consolida a hipertrofia da semana sem romper o hábito.",
@@ -2700,17 +2700,17 @@ const WORKOUT_PLAN = [
         name: "Abertura de Peitoral na Porta",
         equip: "Batente de porta",
         sets: 2,
-        reps: 45,
+        reps: 30,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 45,
+        durationSec: 30,
         perSide: true,
-        targetLabel: "45s / lado",
+        targetLabel: "30s / lado",
         rir: "Relaxado",
         restSec: 20,
         animKey: "chest_door_stretch",
         muscles: ["chest"],
-        progressions: ["Suave 45s"],
+        progressions: ["Suave 30s"],
         why: "Solta a tensão anterior dos ombros.",
         cues: ["Respire lento sem forçar."],
         effect: "Postura aberta no descanso."
@@ -2720,17 +2720,17 @@ const WORKOUT_PLAN = [
         name: "Alongamento de Iliopsoas",
         equip: "Tapete ou chão",
         sets: 2,
-        reps: 45,
+        reps: 30,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 45,
+        durationSec: 30,
         perSide: true,
-        targetLabel: "45s / lado",
+        targetLabel: "30s / lado",
         rir: "Relaxado",
         restSec: 20,
         animKey: "hip_flexor_stretch",
         muscles: ["glutes", "abs"],
-        progressions: ["Suave 45s"],
+        progressions: ["Suave 30s"],
         why: "Compensa horas sentado no fim de semana.",
         cues: ["Retroversão suave."],
         effect: "Alívio lombar."
@@ -2740,16 +2740,16 @@ const WORKOUT_PLAN = [
         name: "Chin Tucks na Parede",
         equip: "Parede",
         sets: 2,
-        reps: 30,
+        reps: 25,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 30,
-        targetLabel: "30s suaves",
+        durationSec: 25,
+        targetLabel: "25s suaves",
         rir: "Suave",
         restSec: 25,
         animKey: "chin_tuck",
         muscles: ["neck"],
-        progressions: ["30s mantendo queixo recolhido"],
+        progressions: ["25s mantendo queixo recolhido"],
         why: "Alinhamento cervical leve.",
         cues: ["Recolha o queixo horizontalmente."],
         effect: "Pescoço alinhado."
@@ -2759,16 +2759,16 @@ const WORKOUT_PLAN = [
         name: "Wall Angels Suave",
         equip: "Parede",
         sets: 2,
-        reps: 30,
+        reps: 25,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 30,
-        targetLabel: "30s suaves",
+        durationSec: 25,
+        targetLabel: "25s suaves",
         rir: "Suave",
         restSec: 25,
         animKey: "wall_angels",
         muscles: ["upper_back"],
-        progressions: ["30s em ritmo lento"],
+        progressions: ["25s em ritmo lento"],
         why: "Mobilidade escapular sem fadiga.",
         cues: ["Lombar encostada na parede."],
         effect: "Postura leve e ereta."
@@ -2782,12 +2782,12 @@ const MIN_PROTOCOL = {
   title: "Versão curta de 6 minutos",
   why: "Comportamento (BJ Fogg): nos dias sem energia, completar 6 minutos mantém sua rotina ativa e evita a desistência do tudo-ou-nada.",
   estMin: 6,
-  met: 6.2,
+  met: 5.5,
   xp: 55,
   exercises: [
-    { id: "min_1", name: "Pull-Apart c/ Mini Band", equip: "Mini Band", sets: 2, reps: 15, repUnit: "reps", targetLabel: "2 × 15 reps", rir: "RIR 2", restSec: 30, animKey: "band_pull_apart", muscles: ["rear_delts", "upper_back"] },
-    { id: "min_2", name: "Flexão de Braço", equip: "Peso corporal", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × RIR 2", rir: "RIR 2", restSec: 30, animKey: "pushup", muscles: ["chest", "triceps", "abs"] },
-    { id: "min_3", name: "Corda Contínua", equip: "Corda de pular", sets: 1, reps: 120, repUnit: "seg", mode: "timed", durationSec: 120, targetLabel: "2 minutos", rir: "Firme", restSec: 30, animKey: "jump_rope", muscles: ["calves", "quads"] }
+    { id: "min_1", name: "Pull-Apart c/ Mini Band", equip: "Mini Band", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × 10 reps", rir: "RIR 2–3", restSec: 45, animKey: "band_pull_apart", muscles: ["rear_delts", "upper_back"] },
+    { id: "min_2", name: "Flexão Inclinada / Chão", equip: "Sofá ou chão", sets: 2, reps: 6, repUnit: "reps", targetLabel: "2 × 6 reps (RIR 2)", rir: "RIR 2", restSec: 60, animKey: "pushup", muscles: ["chest", "triceps", "abs"] },
+    { id: "min_3", name: "Corda Leve (3 Rounds)", equip: "Corda de pular", sets: 1, reps: 3, repUnit: "rounds", mode: "interval", isInterval: true, workSec: 20, intervalRestSec: 20, rounds: 3, targetLabel: "3 × 20s/20s", rir: "Leve", restSec: 20, animKey: "jump_rope", muscles: ["calves", "quads"] }
   ]
 };
 
@@ -3102,59 +3102,59 @@ function ensureEmbeddedVideosPlaying(root) {
 }
 
 const EXERCISE_TEMPOS = {
-  band_pull_apart:    { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "FECHAR", bot: "PREPARAR" } },
-  pullup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave", verbs: { con: "PUXAR", hold: "TOPO", ecc: "DESCER LENTO", bot: "PREPARAR" } },
-  chinup:             { con: 1.5, hold: 0.8, ecc: 3.0, bot: 0.6, kind: "wave", verbs: { con: "PUXAR", hold: "TOPO", ecc: "DESCER LENTO", bot: "PREPARAR" } },
-  pushup:             { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
-  decline_pushup:     { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
-  band_row:           { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "PUXAR", hold: "APERTAR", ecc: "ESTENDER", bot: "PREPARAR" } },
-  lateral_raise:      { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
-  face_pull:          { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "VOLTAR", bot: "PREPARAR" } },
-  band_curl:          { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "PUXAR", hold: "CONTRAIR", ecc: "ESTENDER", bot: "PREPARAR" } },
-  triceps_pushdown:   { con: 1.5, hold: 0.7, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "EMPURRAR", hold: "TOPO", ecc: "DESCER", bot: "CONTROLAR" } },
+  band_pull_apart:    { con: 1.8, hold: 1.2, ecc: 2.5, bot: 0.8, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "FECHAR", bot: "PREPARAR" } },
+  pullup:             { con: 2.5, hold: 1.0, ecc: 4.0, bot: 2.5, kind: "wave", verbs: { con: "SUBIR C/ CADEIRA", hold: "SEGURAR TOPO", ecc: "DESCER EM 4s", bot: "REPOSICIONAR" } },
+  chinup:             { con: 2.5, hold: 1.0, ecc: 4.0, bot: 2.5, kind: "wave", verbs: { con: "SUBIR C/ CADEIRA", hold: "SEGURAR TOPO", ecc: "DESCER EM 4s", bot: "REPOSICIONAR" } },
+  pushup:             { eccFirst: true, ecc: 2.5, bot: 0.7, con: 1.5, hold: 1.0, kind: "wave", verbs: { ecc: "DESCER", bot: "CONTROLAR", con: "EMPURRAR", hold: "RESPIRAR" } },
+  decline_pushup:     { eccFirst: true, ecc: 2.5, bot: 0.7, con: 1.5, hold: 1.0, kind: "wave", verbs: { ecc: "DESCER", bot: "CONTROLAR", con: "EMPURRAR", hold: "RESPIRAR" } },
+  band_row:           { con: 1.6, hold: 1.0, ecc: 2.8, bot: 0.8, kind: "wave", verbs: { con: "PUXAR", hold: "APERTAR", ecc: "ESTENDER", bot: "PREPARAR" } },
+  lateral_raise:      { eccFirst: true, ecc: 2.5, bot: 0.7, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "DESCER", bot: "CONTROLAR", con: "EMPURRAR", hold: "RESPIRAR" } },
+  face_pull:          { con: 1.8, hold: 1.2, ecc: 2.5, bot: 0.8, kind: "wave", verbs: { con: "ABRIR", hold: "SEGURAR", ecc: "VOLTAR", bot: "PREPARAR" } },
+  band_curl:          { con: 1.6, hold: 0.8, ecc: 2.8, bot: 0.8, kind: "wave", verbs: { con: "PUXAR", hold: "CONTRAIR", ecc: "ESTENDER", bot: "PREPARAR" } },
+  triceps_pushdown:   { eccFirst: true, ecc: 2.5, bot: 0.7, con: 1.5, hold: 1.0, kind: "wave", verbs: { ecc: "DESCER", bot: "CONTROLAR", con: "EMPURRAR", hold: "RESPIRAR" } },
   hip_flexor_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Glúteo de trás firme · avance leve o quadril" },
-  squat:              { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "AGACHAR", bot: "PAUSA" } },
-  glute_bridge:       { con: 1.5, hold: 1.2, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "ELEVAR", hold: "APERTAR", ecc: "DESCER", bot: "TOCAR LEVE" } },
-  dead_bug:           { con: 1.8, hold: 1.2, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "ESTENDER", hold: "SEGURAR", ecc: "VOLTAR", bot: "TROCAR LADO" } },
-  rdl:                { con: 1.5, hold: 0.6, ecc: 3.0, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "ALINHAR", ecc: "INCLINAR", bot: "ALONGAR" } },
-  jump_rope:          { con: 0.25, hold: 0.0, ecc: 0.25, bot: 0.0, kind: "rope", ropeCue: "Saltos baixos girando pelos punhos" },
+  squat:              { eccFirst: true, ecc: 3.0, bot: 0.8, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "AGACHAR", bot: "PAUSA", con: "SUBIR", hold: "RESPIRAR" } },
+  glute_bridge:       { con: 1.6, hold: 1.5, ecc: 2.6, bot: 0.8, kind: "wave", verbs: { con: "ELEVAR", hold: "APERTAR", ecc: "DESCER", bot: "TOCAR LEVE" } },
+  dead_bug:           { con: 2.0, hold: 1.2, ecc: 2.5, bot: 0.8, kind: "wave", verbs: { con: "ESTENDER", hold: "SEGURAR", ecc: "VOLTAR", bot: "TROCAR LADO" } },
+  rdl:                { eccFirst: true, ecc: 3.0, bot: 0.8, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "INCLINAR", bot: "ALONGAR", con: "SUBIR", hold: "EQUILIBRAR" } },
+  jump_rope:          { con: 0.3, hold: 0.0, ecc: 0.3, bot: 0.0, kind: "rope", ropeCue: "Saltos baixos (~100/min) girando pelos punhos" },
   chest_door_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Peito aberto no batente sem girar lombar" },
-  chin_tuck:          { con: 1.8, hold: 1.8, ecc: 2.2, bot: 0.5, kind: "wave", verbs: { con: "RECOLHER", hold: "SEGURAR", ecc: "RELAXAR", bot: "PREPARAR" } },
-  dead_hang:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Ombros soltos · pegada firme na barra" },
+  chin_tuck:          { con: 1.8, hold: 2.0, ecc: 2.2, bot: 0.8, kind: "wave", verbs: { con: "RECOLHER", hold: "SEGURAR", ecc: "RELAXAR", bot: "PREPARAR" } },
+  dead_hang:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Ombros soltos · pés leves na cadeira se precisar" },
   rkc_plank:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Contraia glúteos e abdômen · respire lento" },
-  bulgarian_split:    { con: 1.5, hold: 0.6, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "AGACHAR", bot: "PAUSA" } },
-  hanging_knee_raise: { con: 1.5, hold: 0.8, ecc: 2.8, bot: 0.5, kind: "wave", verbs: { con: "ELEVAR", hold: "ENROLAR", ecc: "DESCER", bot: "CONTROLAR" } },
-  calf_raise:         { con: 1.2, hold: 1.0, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "DESCER", bot: "ALONGAR" } },
-  wall_angels:        { con: 1.8, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "SUBIR BRAÇOS", hold: "ESTENDER", ecc: "BAIXAR BRAÇOS", bot: "COLAR COSTAS" } },
-  scapular_pull:      { con: 1.6, hold: 1.5, ecc: 2.5, bot: 0.5, kind: "wave", verbs: { con: "PUXAR OMBROS", hold: "SEGURAR", ecc: "SOLTAR", bot: "PREPARAR" } }
+  bulgarian_split:    { eccFirst: true, ecc: 3.0, bot: 0.8, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "AGACHAR", bot: "PAUSA", con: "SUBIR", hold: "EQUILIBRAR" } },
+  hanging_knee_raise: { con: 1.6, hold: 0.8, ecc: 2.8, bot: 1.0, kind: "wave", verbs: { con: "ELEVAR", hold: "ENROLAR", ecc: "DESCER", bot: "ZERAR EMBALO" } },
+  calf_raise:         { con: 1.4, hold: 1.0, ecc: 2.5, bot: 1.5, kind: "wave", verbs: { con: "SUBIR", hold: "TOPO", ecc: "DESCER", bot: "ALONGAR 1,5s" } },
+  wall_angels:        { con: 2.2, hold: 1.2, ecc: 2.5, bot: 0.8, kind: "wave", verbs: { con: "SUBIR BRAÇOS", hold: "ESTENDER", ecc: "BAIXAR BRAÇOS", bot: "COLAR COSTAS" } },
+  scapular_pull:      { con: 1.6, hold: 1.5, ecc: 2.5, bot: 1.0, kind: "wave", verbs: { con: "PUXAR OMBROS", hold: "SEGURAR", ecc: "SOLTAR", bot: "PREPARAR" } }
 };
 
 const EXERCISE_HOWTO = {
   band_pull_apart:    "Mini Band nas mãos/punhos: abra os braços na altura do peito juntando as escápulas.",
-  pullup:             "Palmas p/ frente na barra: suba com apoio da cadeira e desça freando em 4s.",
-  chinup:             "Palmas viradas p/ você na barra: suba o queixo acima da barra e desça em 4s.",
-  pushup:             "Mãos no chão, corpo reto: desça o peito quase até o chão e empurre firme.",
-  decline_pushup:     "Pés na cadeira/sofá, corpo reto: desça o peito controlado e empurre firme.",
+  pullup:             "Suba na cadeira até o queixo passar a barra, segure 1s e desça freando em 4s reais.",
+  chinup:             "Palmas p/ você: suba na cadeira até o topo, segure 1s e desça freando em 4s reais.",
+  pushup:             "Mãos no sofá/mesa firme (ou chão se dominar): corpo reto, desça em 2,5s e empurre.",
+  decline_pushup:     "Comece com mãos no sofá/degrau (ou chão); só eleve os pés quando fizer 3×12 limpas no chão.",
   band_row:           "Segure o batente da porta (ou toalha), incline o corpo atrás e puxe o peito à frente.",
-  lateral_raise:      "Quadril alto em V invertido: desça a cabeça à frente das mãos e empurre p/ cima.",
+  lateral_raise:      "Joelhos apoiados em V invertido: desça a testa à frente das mãos em 2,5s e empurre.",
   face_pull:          "Mini Band nos punhos, cotovelos a 90°: abra as mãos para fora sem erguer ombros.",
   band_curl:          "Sentado, Mini Band sob o pé e cotovelo na coxa: puxe a mão até o ombro e controle.",
-  triceps_pushdown:   "Mãos juntas em triângulo sob o peito: desça com cotovelos para trás e empurre.",
+  triceps_pushdown:   "Mãos próximas no sofá/mesa firme (ou joelhos no chão): cotovelos para trás e empurre.",
   hip_flexor_stretch: "Um joelho no chão: aperte o glúteo de trás e avance o quadril alongando a virilha.",
-  squat:              "Mini Band acima dos joelhos: empurre joelhos p/ fora, agache em 3s e suba firme.",
-  glute_bridge:       "Deitado com Mini Band acima dos joelhos: empurre pelos calcanhares e aperte o glúteo.",
-  dead_bug:           "Deitado, lombar colada no chão: estenda braço e perna opostos soltando o ar.",
-  rdl:                "Em uma perna só: incline o tronco reto à frente jogando a outra perna para trás.",
-  jump_rope:          "Saltos baixos (2–3 cm) na ponta dos pés, girando a corda só pelos punhos.",
+  squat:              "Pés na largura dos ombros (cadeira atrás se quiser referência): desça em 3s e suba firme.",
+  glute_bridge:       "Deitado (com ou sem Mini Band nos joelhos): empurre pelos calcanhares e aperte o glúteo.",
+  dead_bug:           "Deitado, lombar colada no chão: estenda perna (e braço oposto) soltando o ar devagar.",
+  rdl:                "Ponta do pé de trás apoiada (B-Stance): empurre o quadril para trás mantendo a coluna reta.",
+  jump_rope:          "Saltos baixos (2 cm) girando pelos punhos; caminhe devagar nas pausas de recuperação.",
   chest_door_stretch: "Antebraço no batente da porta: dê um passo à frente abrindo o peito sem girar.",
   chin_tuck:          "Costas na parede: deslize o queixo reto para trás encostando a nuca na parede.",
-  dead_hang:          "Pendure-se com braços esticados, relaxe os ombros e respire fundo.",
-  rkc_plank:          "Prancha nos antebraços: contraia forte glúteos e abdômen puxando cotovelos p/ os pés.",
-  bulgarian_split:    "Pé de trás no sofá: desça o joelho traseiro rumo ao chão mantendo o tronco firme.",
-  hanging_knee_raise: "Pendurado na barra: puxe os joelhos ao peito enrolando o quadril sem balançar.",
-  calf_raise:         "Ponta de um pé no degrau: desça o calcanhar bem baixo, pause e suba no máximo.",
-  wall_angels:        "Costas e lombar na parede: deslize os braços em Y para cima sem descolar as mãos.",
-  scapular_pull:      "Pendurado com braços retos: puxe só os ombros para baixo longe das orelhas."
+  dead_hang:          "Pendure-se com braços esticados (encoste a ponta dos pés na cadeira se cansar a pegada).",
+  rkc_plank:          "Prancha nos antebraços (ou joelhos): contraia forte glúteos e abdômen por 20s limpos.",
+  bulgarian_split:    "Afundo estático no chão ou Búlgaro segurando na parede: desça em 3s mantendo o tronco firme.",
+  hanging_knee_raise: "Reverse crunch no chão ou na barra: enrole o quadril no topo e pause 1s embaixo sem embalo.",
+  calf_raise:         "No chão ou degrau: desça o calcanhar em 2,5s, pause 1,5s alongando e suba no máximo.",
+  wall_angels:        "Costas e lombar na parede: deslize os braços em Y devagar sem descolar as mãos.",
+  scapular_pull:      "Pendurado (ou pé leve na cadeira) com braços retos: puxe só os ombros para baixo."
 };
 
 function getRepCycleSec(animKey) {
@@ -3198,7 +3198,8 @@ const CadenceEngine = {
       return { y: 0.2 + 0.04 * Math.sin(tSec * 2), phase: "rest", repIdx: 0 };
     }
     if (!tempoOverride && pPhase === "prep") {
-      return { y: 0.25, phase: "prep", repIdx: 0 };
+      const t0 = this.tempo || EXERCISE_TEMPOS.band_pull_apart;
+      return { y: t0.eccFirst ? 0.85 : 0.25, phase: "prep", repIdx: 0 };
     }
     if (!tempoOverride && pPhase === "switch") {
       return { y: 0.5 + 0.14 * Math.sin(tSec * 5), phase: "switch", repIdx: 0 };
@@ -3216,11 +3217,11 @@ const CadenceEngine = {
     }
 
     if (tempo.kind === "rope") {
-      const wave = Math.abs(Math.sin(safeT * Math.PI * 2));
+      const wave = Math.abs(Math.sin(safeT * Math.PI * 1.65));
       return {
         y: 0.18 + 0.7 * wave,
         phase: wave > 0.55 ? "con" : "ecc",
-        repIdx: Math.floor(safeT * 2)
+        repIdx: Math.floor(safeT * 1.65)
       };
     }
 
@@ -3231,6 +3232,21 @@ const CadenceEngine = {
     const cycle = con + hold + ecc + bot;
     const repIdx = Math.floor(safeT / cycle);
     const u = safeT % cycle;
+
+    if (tempo.eccFirst) {
+      // Começa no topo (ex: flexão, agachamento, RDL): desce primeiro -> pausa embaixo -> sobe -> respira no topo
+      if (u < ecc) {
+        return { y: 0.5 + 0.5 * Math.cos(Math.PI * (u / ecc)), phase: "ecc", repIdx };
+      }
+      if (u < ecc + bot) {
+        return { y: 0.0, phase: "bot", repIdx };
+      }
+      if (u < ecc + bot + con) {
+        const cu = (u - ecc - bot) / con;
+        return { y: 0.5 - 0.5 * Math.cos(Math.PI * cu), phase: "con", repIdx };
+      }
+      return { y: 1.0, phase: "hold", repIdx };
+    }
 
     if (u < con) {
       return { y: 0.5 - 0.5 * Math.cos(Math.PI * (u / con)), phase: "con", repIdx };
@@ -3270,10 +3286,10 @@ const CadenceEngine = {
     }
 
     if (tempo.kind === "rope") {
-      const first = Math.max(0, Math.floor((tStart - 0.25) / 2.0));
-      const last = Math.ceil((cappedEnd - 0.25) / 2.0);
+      const first = Math.max(0, Math.floor((tStart - 0.3) / 2.0));
+      const last = Math.ceil((cappedEnd - 0.3) / 2.0);
       for (let i = first; i <= last; i++) {
-        const t = i * 2.0 + 0.25;
+        const t = i * 2.0 + 0.3;
         if (t >= tStart && t <= cappedEnd) {
           const s = this.sampleCurve(t, tempo);
           coins.push({ id: `rope_${i}`, t, y: s.y, gold: i % 2 === 0, step: i });
@@ -3289,10 +3305,15 @@ const CadenceEngine = {
     const cycle = con + hold + ecc + bot;
     const firstRep = Math.max(0, Math.floor(tStart / cycle));
     const lastRep = Math.ceil(cappedEnd / cycle);
-    const apexOffsets = [
-      { dt: con + Math.min(hold * 0.5, hold), gold: true },
-      { dt: con + hold + ecc, gold: false }
-    ];
+    const apexOffsets = tempo.eccFirst
+      ? [
+          { dt: ecc + Math.min(bot * 0.5, bot), gold: false },
+          { dt: ecc + bot + con, gold: true }
+        ]
+      : [
+          { dt: con + Math.min(hold * 0.5, hold), gold: true },
+          { dt: con + hold + ecc, gold: false }
+        ];
 
     for (let rep = firstRep; rep <= lastRep; rep++) {
       for (let idx = 0; idx < apexOffsets.length; idx++) {
@@ -3557,8 +3578,9 @@ const CadenceEngine = {
       bg = "#FEF7E6";
       fg = "#B45309";
     } else if (pPhase === "rest") {
+      const restTotal = (APP.player && APP.player.totalSec) || 60;
       badge = "DESCANSO";
-      cue = "Recupere 30s · Próxima série inicia só";
+      cue = `Recupere ${formatTime(restTotal)} · Restaura força (ATP-CP) p/ próxima série`;
       bg = "#F0F0EC";
       fg = "#575B66";
     } else if (pPhase === "switch") {
@@ -3573,7 +3595,7 @@ const CadenceEngine = {
         cue = this.tempo.isoCue || "Respire na faixa · Segure para simular";
       } else if (this.tempo && this.tempo.kind === "rope") {
         badge = "RITMO";
-        cue = `${Math.round(120 * this.speed)} saltos/min · ${this.tempo.ropeCue || "No ritmo"}`;
+        cue = `${Math.round(100 * this.speed)} saltos/min · ${this.tempo.ropeCue || "No ritmo"}`;
         bg = "#FDF1EB";
         fg = "#C85A2B";
       } else {
@@ -3583,15 +3605,15 @@ const CadenceEngine = {
           cue = `${cap(v.con)} · ${(this.tempo.con / this.speed).toFixed(1)}s`;
         } else if (cur.phase === "hold") {
           badge = v.hold;
-          cue = `${cap(v.hold)} firme · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
+          cue = `${cap(v.hold)} · ${(this.tempo.hold / this.speed).toFixed(1)}s`;
           bg = "#FEF7E6";
           fg = "#B45309";
         } else if (cur.phase === "ecc") {
           badge = v.ecc;
-          cue = `${v.ecc.includes("LENTO") ? cap(v.ecc) : cap(v.ecc) + " controlado"} · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
+          cue = `${/LENTO|4s/i.test(v.ecc) ? cap(v.ecc) : cap(v.ecc) + " controlado"} · ${(this.tempo.ecc / this.speed).toFixed(1)}s`;
         } else {
           badge = v.bot;
-          cue = `${cap(v.bot)} p/ próxima rep`;
+          cue = `${cap(v.bot)} · ${(this.tempo.bot / this.speed).toFixed(1)}s`;
         }
       }
     }
@@ -3606,7 +3628,7 @@ const CadenceEngine = {
       playEl.innerHTML = this.running ? ICONS.pause : ICONS.play;
       playEl.classList.toggle("active", this.running);
     }
-    if (speedEl) speedEl.textContent = `${this.speed.toFixed(1)}x`;
+    if (speedEl) speedEl.textContent = `${Number(this.speed.toFixed(2))}x`;
   },
 
   draw() {
@@ -3664,7 +3686,8 @@ const CadenceEngine = {
     }
     ctx.restore();
 
-    const WINDOW_SEC = isRope ? 4.0 : 8.0;
+    const cycleSec = getRepCycleSec(this.ex ? this.ex.animKey : "band_pull_apart");
+    const WINDOW_SEC = isRope ? 4.0 : Math.max(9.0, cycleSec * 1.45);
     const PACER_X = w * 0.28;
     const pxPerSec = w / WINDOW_SEC;
     const maxDur = this.getMaxDurationSec();
@@ -3835,8 +3858,8 @@ function cadenceTogglePlay() {
 
 function cadenceCycleSpeed() {
   SoundEngine.playUiTap();
-  const speeds = [0.8, 1.0, 1.2];
-  const idx = speeds.findIndex(s => Math.abs(s - CadenceEngine.speed) < 0.05);
+  const speeds = [0.7, 0.85, 1.0, 1.2];
+  const idx = speeds.findIndex(s => Math.abs(s - CadenceEngine.speed) < 0.04);
   CadenceEngine.speed = speeds[(idx + 1) % speeds.length];
   const p = APP.player;
   const ex = getCurrentActiveExercise();
@@ -4040,6 +4063,7 @@ function getRealWeekdayIndex() {
 function defaultState() {
   return {
     schemaVersion: 3,
+    protocolVersion: 2,
     updatedAt: 0,
     profile: {
       heightCm: 160,
@@ -4083,6 +4107,7 @@ function normalizeState(parsed) {
   const def = defaultState();
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return def;
   const today = todayISO();
+  const prevProtocolVersion = Number(parsed.protocolVersion) || 1;
   const history = Array.isArray(parsed.history) ? parsed.history.filter(h => h && typeof h === "object") : [];
   const measurements = Array.isArray(parsed.measurements) && parsed.measurements.length
     ? parsed.measurements.filter(m => m && typeof m === "object")
@@ -4091,18 +4116,30 @@ function normalizeState(parsed) {
   const exerciseLogs = parsed.exerciseLogs && typeof parsed.exerciseLogs === "object" && !Array.isArray(parsed.exerciseLogs)
     ? { ...parsed.exerciseLogs }
     : {};
+  if (prevProtocolVersion < 2) {
+    const allEx = WORKOUT_PLAN.flatMap(d => d.exercises || []).concat((MIN_PROTOCOL && MIN_PROTOCOL.exercises) || []);
+    const exById = new Map(allEx.map(ex => [ex.id, ex]));
+    Object.keys(exerciseLogs).forEach((id) => {
+      const ex = exById.get(id);
+      const log = exerciseLogs[id];
+      if (ex && log && typeof log === "object" && !ex.mode && Number(log.lastReps) > Number(ex.reps)) {
+        exerciseLogs[id] = { ...log, lastReps: ex.reps };
+      }
+    });
+  }
   const sessionProgress = parsed.sessionProgress && parsed.sessionProgress.date === today && parsed.sessionProgress.sets && typeof parsed.sessionProgress.sets === "object"
     ? { date: today, sets: { ...parsed.sessionProgress.sets } }
     : { date: today, sets: {} };
   const proteinBuilder = parsed.proteinBuilder && parsed.proteinBuilder.date === today && parsed.proteinBuilder.counts && typeof parsed.proteinBuilder.counts === "object"
     ? { date: today, counts: { ...parsed.proteinBuilder.counts } }
     : { date: today, counts: {} };
-  const activeSession = isActiveSessionFresh(parsed.activeSession) ? { ...parsed.activeSession } : null;
+  const activeSession = prevProtocolVersion >= 2 && isActiveSessionFresh(parsed.activeSession) ? { ...parsed.activeSession } : null;
 
   return {
     ...def,
     ...parsed,
     schemaVersion: 3,
+    protocolVersion: 2,
     updatedAt: Number(parsed.updatedAt) || 0,
     xp: Number(parsed.xp) || 0,
     streak: Number(parsed.streak) || 0,
