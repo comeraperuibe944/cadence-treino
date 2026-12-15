@@ -341,6 +341,44 @@
     border-color: var(--accent);
     background: var(--surface);
   }
+  .debrief-opt-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .debrief-opt-group.cols-3 {
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 520px) {
+    .debrief-opt-group.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  .debrief-opt {
+    min-height: 42px;
+    padding: 8px 11px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    color: var(--ink-1);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    line-height: 1.25;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .debrief-opt.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .debrief-opt.active.is-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #FFFFFF;
+  }
 
   /* Seletor Semanal S T Q Q S S D */
   .week-strip {
@@ -1599,15 +1637,15 @@
     position: relative;
     z-index: 6;
   }
-  :is(.btn-primary, .btn-muscle, .btn-circle-lg, .week-day.selected, .rest-bar-btn, .live-mirror-pill-btn):focus-visible,
-  html.tv-nav-active :is(.btn-primary, .btn-muscle, .btn-circle-lg, .week-day.selected, .rest-bar-btn, .live-mirror-pill-btn):focus {
+  :is(.btn-primary, .btn-muscle, .btn-circle-lg, .week-day.selected, .rest-bar-btn, .live-mirror-pill-btn, .debrief-opt.active):focus-visible,
+  html.tv-nav-active :is(.btn-primary, .btn-muscle, .btn-circle-lg, .week-day.selected, .rest-bar-btn, .live-mirror-pill-btn, .debrief-opt.active):focus {
     box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 6.5px #141619, 0 8px 22px rgba(20, 22, 25, 0.32) !important;
   }
   html.tv-nav-active :is(.btn, .btn-circle-lg, .btn-circle-sm, .icon-btn, .week-day, .cad-pill-btn, .tv-seek-btn, .nav-tab):focus {
     transform: scale(1.06);
   }
-  html.tv-nav-active .btn-block:focus {
-    transform: scale(1.015);
+  html.tv-nav-active :is(.btn-block, .debrief-opt):focus {
+    transform: scale(1.02);
   }
   html.tv-nav-active :is(.cad-pill-btn, .media-yt-link):focus {
     box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4.5px var(--accent) !important;
@@ -11264,23 +11302,25 @@ function openDebriefSheet(payload) {
       <strong>O que ocorre nas próximas 48h:</strong> O lactato é removido em 30–60 min. A síntese proteica permanece elevada por 24–48h (alvo: ~${Math.round((APP.state.profile.weightKg || 59) * 1.62)} g de proteína/dia). A dor muscular tardia (DOMS) só começa após 12–24h — se aparecer amanhã, é adaptação normal.
     </div>
 
-    <div class="grid-2" style="margin-bottom:14px;">
+    <div class="stack-12" style="margin-bottom:14px;">
       <div>
-        <label class="t-muted" style="display:block;margin-bottom:4px;">Esforço médio (RIR)</label>
-        <select id="debrief-rir">
-          <option value="4+">Muito leve (RIR 4+)</option>
-          <option value="2-3" selected>Ideal iniciante (RIR 2–3)</option>
-          <option value="1-2">Forte (RIR 1–2)</option>
-          <option value="0">Falha (RIR 0)</option>
-        </select>
+        <label class="t-muted" style="display:block;margin-bottom:6px;">Esforço médio (RIR)</label>
+        <input type="hidden" id="debrief-rir" value="2-3">
+        <div class="debrief-opt-group" role="group" aria-label="Esforço médio (RIR)">
+          <button type="button" class="debrief-opt" data-debrief-group="rir" data-val="4+" aria-pressed="false" onclick="selectDebriefOption('rir','4+',this)">Muito leve (RIR 4+)</button>
+          <button type="button" class="debrief-opt active" data-debrief-group="rir" data-val="2-3" aria-pressed="true" onclick="selectDebriefOption('rir','2-3',this)">Ideal iniciante (RIR 2–3)</button>
+          <button type="button" class="debrief-opt" data-debrief-group="rir" data-val="1-2" aria-pressed="false" onclick="selectDebriefOption('rir','1-2',this)">Forte (RIR 1–2)</button>
+          <button type="button" class="debrief-opt" data-debrief-group="rir" data-val="0" aria-pressed="false" onclick="selectDebriefOption('rir','0',this)">Falha (RIR 0)</button>
+        </div>
       </div>
       <div>
-        <label class="t-muted" style="display:block;margin-bottom:4px;">Conforto articular agora</label>
-        <select id="debrief-joint" onchange="const w=document.getElementById('debrief-joint-warn');if(w)w.style.display=this.value==='2'?'block':'none';">
-          <option value="0" selected>0 — Sem dor articular</option>
-          <option value="1">1 — Leve incômodo</option>
-          <option value="2">2 — Dor articular aguda</option>
-        </select>
+        <label class="t-muted" style="display:block;margin-bottom:6px;">Conforto articular agora</label>
+        <input type="hidden" id="debrief-joint" value="0">
+        <div class="debrief-opt-group cols-3" role="group" aria-label="Conforto articular agora">
+          <button type="button" class="debrief-opt active" data-debrief-group="joint" data-val="0" aria-pressed="true" onclick="selectDebriefOption('joint','0',this)">0 — Sem dor articular</button>
+          <button type="button" class="debrief-opt" data-debrief-group="joint" data-val="1" aria-pressed="false" onclick="selectDebriefOption('joint','1',this)">1 — Leve incômodo</button>
+          <button type="button" class="debrief-opt is-danger" data-debrief-group="joint" data-val="2" aria-pressed="false" onclick="selectDebriefOption('joint','2',this)">2 — Dor articular aguda</button>
+        </div>
       </div>
     </div>
 
@@ -11290,6 +11330,25 @@ function openDebriefSheet(payload) {
 
     <button class="btn btn-primary btn-block" onclick="confirmDebriefAndSave()">Salvar sessão e atualizar ofensiva</button>
   `);
+}
+
+function selectDebriefOption(group, val, btn) {
+  const inputId = group === "joint" ? "debrief-joint" : "debrief-rir";
+  const hidden = document.getElementById(inputId);
+  if (hidden) hidden.value = String(val);
+
+  const scope = document.getElementById("sheet-body") || document;
+  scope.querySelectorAll(`button[data-debrief-group="${group}"]`).forEach((b) => {
+    const selected = btn ? (b === btn) : (b.getAttribute("data-val") === String(val));
+    b.classList.toggle("active", selected);
+    b.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+
+  if (group === "joint") {
+    const warn = document.getElementById("debrief-joint-warn");
+    if (warn) warn.style.display = String(val) === "2" ? "block" : "none";
+  }
+  SoundEngine.playUiTap();
 }
 
 function confirmDebriefAndSave() {
@@ -12349,7 +12408,12 @@ const TVNav = {
     if (!panel) return;
     const items = this.getFocusables(panel);
     if (!items.length) return;
-    const preferred = panel.querySelector(".btn-primary") || items.find((el) => el.getAttribute("aria-label") !== "Fechar") || items[0];
+    const preferred = (APP.activeSheet === "debrief"
+      ? (panel.querySelector(".debrief-opt.active") || panel.querySelector(".debrief-opt"))
+      : null)
+      || panel.querySelector(".btn-primary")
+      || items.find((el) => el.getAttribute("aria-label") !== "Fechar")
+      || items[0];
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => this.focusEl(preferred, { scroll: false }));
     } else {
@@ -12642,6 +12706,19 @@ const TVNav = {
               this.focusEl(items[0], { scroll: true });
             }
           }
+        }
+        return;
+      }
+
+      if (tag === "SELECT") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.lastHandledOkTs = Date.now();
+        if (!e.repeat && active.options && active.options.length > 0) {
+          active.selectedIndex = (active.selectedIndex + 1) % active.options.length;
+          active.dispatchEvent(new Event("change", { bubbles: true }));
+          const opt = active.options[active.selectedIndex];
+          if (opt) this.showToast(opt.textContent.trim(), 1800);
         }
         return;
       }
