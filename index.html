@@ -1918,31 +1918,33 @@ const FOOD_EQUIVS = [
 
 const PROTEIN_FOODS = [
   { id: "egg", name: "2 Ovos inteiros", protein: 12.5, kcal: 150 },
-  { id: "chicken", name: "100g Peito de frango", protein: 31, kcal: 165 },
-  { id: "yogurt", name: "170g Iogurte natural/grego", protein: 15, kcal: 110 },
+  { id: "chicken", name: "100g Peito de frango grelhado", protein: 31, kcal: 165 },
+  { id: "yogurt_pro", name: "170g Iogurte proteico / Skyr", protein: 15, kcal: 105 },
+  { id: "yogurt_nat", name: "170g Iogurte natural integral", protein: 6.5, kcal: 110 },
   { id: "milk", name: "250ml Leite semidesnatado", protein: 8.5, kcal: 105 },
-  { id: "beans", name: "Concha de feijão + arroz", protein: 9, kcal: 210 },
-  { id: "tuna", name: "1 Lata de atum (120g)", protein: 26, kcal: 120 },
-  { id: "whey", name: "1 Scoop Whey / Soja", protein: 24, kcal: 120 },
-  { id: "cheese", name: "50g Queijo minas/ricota", protein: 9, kcal: 130 }
+  { id: "beans", name: "1 Concha feijão + 3 col. arroz", protein: 9, kcal: 210 },
+  { id: "tuna", name: "1 Lata atum em água (drenado)", protein: 26, kcal: 120 },
+  { id: "whey", name: "1 Scoop Whey / Prot. Soja", protein: 24, kcal: 120 },
+  { id: "cheese", name: "50g Queijo minas frescal", protein: 9, kcal: 130 },
+  { id: "cottage", name: "50g Ricota fresca / Cottage", protein: 6, kcal: 70 }
 ];
 
 const MOTIVATIONAL_QUOTES = [
   {
     source: "Sell et al., 2017",
-    text: "Sinais de força do tronco superior respondem por mais de 70% da atratividade física masculina percebida. Em 1,60 m, cada ganho em ombros e dorsais muda sua silhueta muito mais rápido."
+    text: "Sinais de força do tronco superior responderam por ~70% da variância de atratividade física masculina percebida. Fortalecer dorsais, ombros e peitoral muda o caimento da roupa com constância."
   },
   {
     source: "Barakat et al., 2020",
-    text: "Ao sair do sedentarismo, você tem a maior janela biológica para ganhar massa muscular e perder gordura simultaneamente nas primeiras 12 semanas."
+    text: "Ao sair do sedentarismo, você tem uma janela favorável para ganhar massa magra e melhorar a composição corporal simultaneamente nas primeiras 12 semanas."
   },
   {
-    source: "Síndrome Cruzada",
-    text: "Desenrolar os ombros e corrigir a anteversão pélvica devolve 2 a 3 cm de estatura visual e achata a projeção abdominal antes mesmo de grandes mudanças na balança."
+    source: "Controle Motor & Postura",
+    text: "Fortalecer costas médias, glúteos e abdômen melhora o controle neuromuscular, o alinhamento ativo e o conforto no dia a dia — sem precisar prometer milagres estruturais."
   },
   {
     source: "Robinson et al., 2024",
-    text: "Parar a 1 ou 2 repetições da falha gera praticamente a mesma hipertrofia que ir até o esgotamento total, com muito menos fadiga para o dia seguinte."
+    text: "Em iniciantes, parar a 2–3 repetições da falha (RIR 2–3) entrega excelente estímulo de hipertrofia com técnica limpa e muito menos desgaste para a sessão seguinte."
   },
   {
     source: "Lopes et al., 2019",
@@ -1951,10 +1953,10 @@ const MOTIVATIONAL_QUOTES = [
 ];
 
 const REST_FACTS = [
-  "Singer et al. (2024): descansar 60–90s preserva força para as próximas séries.",
-  "Parar 1–2 reps antes da falha (RIR 1–2) maximiza estímulo sem fadiga excessiva.",
-  "O lactato sai em 30–60 min; ele não causa a dor muscular do dia seguinte.",
-  "Mini Bands nos joelhos e punhos aumentam ativação de glúteos e estabilizadores dos ombros."
+  "Singer et al. (2024): descansar 60–90s preserva força e repetições para as próximas séries.",
+  "Robinson et al. (2024): em iniciantes, RIR 2–3 otimiza técnica e estímulo sem fadiga excessiva.",
+  "O lactato sai em 30–60 min; ele não causa a dor muscular do dia seguinte (DOMS).",
+  "Nedeltcheva et al. (2010): dormir 7–9h protege massa magra e melhora a recomposição corporal."
 ];
 
 const WORKOUT_PLAN = [
@@ -1967,8 +1969,8 @@ const WORKOUT_PLAN = [
     tag: "Upper A",
     title: "Upper A — Largura e Postura",
     subtitle: "Volume calibrado para iniciante: tração, flexão inclinada e postura com descansos reais de 60–90s.",
-    estMin: 28,
-    met: 4.8,
+    estMin: 32,
+    met: 3.8,
     xp: 120,
     scienceWhy: "ACSM (2009) e Schoenfeld et al. (2017): iniciantes alcançam ótimos ganhos com 2–3 séries em RIR 2–3 e descansos de 60–90s (Singer et al., 2024), sem fadiga excessiva.",
     exercises: [
@@ -2036,13 +2038,13 @@ const WORKOUT_PLAN = [
         animKey: "band_row",
         muscles: ["upper_back", "lats", "rear_delts", "biceps"],
         progressions: ["Pés mais atrás (mais leve)", "Pés mais à frente (corpo mais inclinado)", "Pausa 1s apertando as escápulas"],
-        why: "Tração horizontal com peso corporal ajustável pela inclinação dos pés, fortalecendo romboides e trapézio médio para reverter ombros protusos.",
+        why: "Tração horizontal com peso corporal ajustável pela inclinação dos pés, fortalecendo romboides e trapézio médio para melhorar o controle escapular.",
         cues: ["Segure os dois lados do batente (ou uma toalha firme) e incline o tronco para trás.", "Puxe o peito para frente apertando as escápulas."],
-        effect: "Espessura de costas médias e retração dos ombros."
+        effect: "Espessura de costas médias e retração ativa dos ombros."
       },
       {
         id: "mon_5",
-        name: "Flexão Pike Adaptada (Ombros)",
+        name: "Flexão Pike Adaptada (Empurrada Vertical)",
         equip: "Peso corporal",
         sets: 2,
         reps: 6,
@@ -2051,11 +2053,11 @@ const WORKOUT_PLAN = [
         rir: "RIR 2",
         restSec: 75,
         animKey: "lateral_raise",
-        muscles: ["side_delts", "front_delts", "upper_back"],
+        muscles: ["front_delts", "triceps", "side_delts"],
         progressions: ["Joelhos apoiados no chão em V invertido", "Flexão Pike padrão no chão", "Pausa 1s embaixo ou pés elevados"],
-        why: "Começar com joelhos apoiados e 2 séries evita sobrecarga precoce nos ombros e tríceps logo após a flexão, mantendo estímulo limpo em deltoides.",
+        why: "Empurrada vertical em peso corporal que recruta principalmente deltoide anterior, tríceps e estabilidade escapular (Botton et al., 2013; Campos et al., 2020), com contribuição secundária do deltoide lateral. Começar com joelhos apoiados e 2 séries evita sobrecarregar punhos e ombros.",
         cues: ["Apoie os joelhos formando um V invertido suave e leve a testa à frente das mãos.", "Empurre firme controlando a descida por 2,5 segundos."],
-        effect: "Desenvolvimento seguro e largura dos ombros."
+        effect: "Força vertical de ombros e estabilidade acima da cabeça."
       },
       {
         id: "mon_6",
@@ -2070,9 +2072,9 @@ const WORKOUT_PLAN = [
         animKey: "face_pull",
         muscles: ["rear_delts", "upper_back"],
         progressions: ["Mini Band nos punhos cotovelos junto ao corpo", "Braços elevados a 90° abrindo o elástico", "Pausa 2s na abertura máxima"],
-        why: "Aproveita o tamanho curto do Mini Band para fortalecer deltoide posterior e manguito rotador sem fadigar o resto do treino.",
-        cues: ["Passe o Mini Band ao redor dos punhos mantendo antebraços paralelos.", "Afaste as mãos para fora puxando as escápulas para trás."],
-        effect: "Corrige rotação interna dos ombros."
+        why: "Aproveita o comprimento curto do Mini Band para fortalecer manguito rotador (infraespinhal/redondo menor) e deltoide posterior sem fadigar o resto do treino.",
+        cues: ["Passe o Mini Band ao redor dos punhos mantendo cotovelos junto às costelas a 90°.", "Afaste as mãos para fora puxando as escápulas para trás."],
+        effect: "Equilíbrio rotacional e saúde dos ombros."
       },
       {
         id: "mon_7",
@@ -2081,15 +2083,16 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 8,
         repUnit: "reps",
+        perSide: true,
         targetLabel: "8–10 / braço",
         rir: "RIR 2",
         restSec: 60,
         animKey: "band_curl",
         muscles: ["biceps", "forearms"],
         progressions: ["Sentado com a banda sob o pé do mesmo lado", "Segurando a base na coxa oposta p/ mais tensão", "Pausa 2s no topo da contração"],
-        why: "Ancorar o Mini Band sentado gera tensão curta eficiente no bíceps com baixo desgaste sistêmico.",
-        cues: ["Sentado, apoie o cotovelo na parte interna da coxa e prenda a outra ponta sob o pé.", "Suba até o ombro e desça controlado."],
-        effect: "Definição e volume de braço."
+        why: "Ancorar o Mini Band sentado gera tensão eficiente no bíceps com baixo desgaste sistêmico. O player guia primeiro o braço esquerdo, dá 6s para trocar e depois o direito.",
+        cues: ["Sentado, apoie o cotovelo na parte interna da coxa e prenda a outra ponta sob o pé.", "Suba até o ombro e desça controlado; troque o lado quando o app avisar."],
+        effect: "Força e volume equilibrado nos dois braços."
       }
     ]
   },
@@ -2102,14 +2105,14 @@ const WORKOUT_PLAN = [
     tag: "Lower A",
     title: "Lower A — Core e Correção Pélvica",
     subtitle: "Solta iliopsoas e fortalece pernas, glúteos e abdômen em volume sustentável para iniciante.",
-    estMin: 28,
-    met: 4.5,
+    estMin: 29,
+    met: 4.0,
     xp: 120,
-    scienceWhy: "Combinar mobilidade de flexores do quadril + estabilização de core + glúteos com descansos de 60–90s reduz a anteversão pélvica (APT) sem gerar DOMS incapacitante.",
+    scienceWhy: "Combinar mobilidade ativa de quadril + estabilização de core + glúteos com descansos de 60–90s melhora o controle lombopélvico sem gerar DOMS incapacitante.",
     exercises: [
       {
         id: "tue_1",
-        name: "Alongamento de Iliopsoas",
+        name: "Mobilidade Ativa de Iliopsoas (Dinâmica)",
         equip: "Tapete ou chão",
         sets: 2,
         reps: 30,
@@ -2118,14 +2121,14 @@ const WORKOUT_PLAN = [
         durationSec: 30,
         perSide: true,
         targetLabel: "30s / lado",
-        rir: "Tensão moderada",
+        rir: "Mobilidade ativa",
         restSec: 30,
         animKey: "hip_flexor_stretch",
         muscles: ["glutes", "abs"],
-        progressions: ["Meio-ajoelhado padrão", "Contraindo glúteo de trás", "Braço elevado acima da cabeça"],
-        why: "Ficar sentado encurta o iliopsoas, que puxa a pelve para frente. Soltá-lo libera a extensão neutra do quadril.",
-        cues: ["Faça retroversão pélvica e aperte o glúteo de trás antes de avançar.", "Sinta alongar a frente da virilha sem arquear a lombar."],
-        effect: "Reduz a tração que projeta o abdômen inferior."
+        progressions: ["Pulsos suaves avançando o quadril com glúteo ativo", "Contraindo glúteo de trás + leve elevação de braço"],
+        why: "Behm et al. (2016): antes da força, mobilização ativa/dinâmica curta (≤30s) com contração do glúteo aquece a articulação do quadril sem reduzir a produção de força.",
+        cues: ["Aperte o glúteo de trás e faça pequenos avanços controlados do quadril (sem forçar estático a frio).", "Sinta abrir a frente da virilha mantendo a lombar neutra."],
+        effect: "Aquece o quadril e melhora a extensão pélvica antes de agachar."
       },
       {
         id: "tue_2",
@@ -2157,9 +2160,9 @@ const WORKOUT_PLAN = [
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings", "abs"],
         progressions: ["Sem banda com pausa 1–2s no topo", "Mini Band acima dos joelhos", "Pausa 2s abrindo os joelhos no topo"],
-        why: "Glúteos fortes puxam a pelve para trás, corrigindo diretamente a anteversão pélvica sem sobrecarregar a lombar.",
+        why: "Glúteos fortes aumentam a estabilidade pélvica e a extensão do quadril sem sobrecarregar a lombar.",
         cues: ["Empurre pelos calcanhares e aperte os glúteos no topo sem arquear a lombar.", "Desça devagar controlando o movimento."],
-        effect: "Reposiciona o quadril e fortalece glúteos."
+        effect: "Força glútea e maior controle ativo do quadril."
       },
       {
         id: "tue_4",
@@ -2168,15 +2171,15 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 8,
         repUnit: "reps",
-        targetLabel: "6–8 reps alternadas",
+        targetLabel: "8 reps totais (4 / lado)",
         rir: "RIR 2–3",
         restSec: 60,
         animKey: "dead_bug",
         muscles: ["abs"],
         progressions: ["Apenas pernas alternadas (joelhos 90°)", "Braço e perna opostos lentos", "Com Mini Band nos pés"],
         why: "Exercício padrão-ouro para fortalecer o transverso abdominal mantendo a lombar neutra, sem sobrecarregar flexores do quadril.",
-        cues: ["Lombar colada no chão o tempo inteiro.", "Expire devagar enquanto estende uma perna (e braço oposto se conseguir)."],
-        effect: "Sustentação abdominal que reduz a hiperlordose."
+        cues: ["Lombar colada no chão o tempo inteiro.", "Alterne 1 lado por repetição (8 reps totais = 4 por lado) expirando devagar."],
+        effect: "Sustentação abdominal e proteção lombar."
       },
       {
         id: "tue_5",
@@ -2185,14 +2188,15 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 8,
         repUnit: "reps",
+        perSide: true,
         targetLabel: "6–8 / perna",
         rir: "RIR 2",
         restSec: 75,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
         progressions: ["Ponta do pé de trás apoiada no chão (B-Stance)", "Unilateral livre descendo em 3s", "Com pausa 2s no ponto alongado"],
-        why: "Apoiar a ponta do pé traseiro (B-Stance) remove a instabilidade excessiva em iniciantes, permitindo focar carga real nos posteriores da coxa.",
-        cues: ["Deixe 80% do peso na perna da frente e a ponta do pé de trás só equilibrando.", "Empurre o quadril para trás mantendo a coluna reta."],
+        why: "Apoiar a ponta do pé traseiro (B-Stance) remove a instabilidade excessiva em iniciantes, permitindo focar carga real nos posteriores da coxa. O player guia as duas pernas com 6s para troca.",
+        cues: ["Deixe 80% do peso na perna da frente e a ponta do pé de trás só equilibrando.", "Empurre o quadril para trás mantendo a coluna reta; troque a perna no aviso."],
         effect: "Fortalece posteriores da coxa e protege a lombar."
       },
       {
@@ -2228,10 +2232,10 @@ const WORKOUT_PLAN = [
     tag: "Ativa 1",
     title: "Recuperação Ativa 1 — Corda Leve e Postura",
     subtitle: "Cardio intervalado progressivo seguro para tendões + reeducação postural enquanto Seg/Ter se recuperam.",
-    estMin: 22,
-    met: 6.5,
+    estMin: 21,
+    met: 3.8,
     xp: 100,
-    scienceWhy: "Aumentar o impacto da corda aos poucos evita canelite e tendinite de Aquiles em iniciantes (Hreljac, 2004), mantendo o gasto calórico e o reparo muscular em alta.",
+    scienceWhy: "Aumentar o impacto da corda aos poucos evita canelite e tendinite de Aquiles em iniciantes (Hreljac, 2004), mantendo circulação ativa enquanto a musculatura de Seg/Ter se recupera.",
     exercises: [
       {
         id: "wed_1",
@@ -2249,7 +2253,7 @@ const WORKOUT_PLAN = [
         animKey: "chest_door_stretch",
         muscles: ["chest", "front_delts"],
         progressions: ["Antebraço a 90°", "Antebraço mais alto no batente"],
-        why: "Alonga peitoral maior e menor encurtados pelo hábito sentado, facilitando o alinhamento dos ombros.",
+        why: "Alivia a rigidez anterior dos ombros após horas sentado ou usando tela.",
         cues: ["Apoie o antebraço no batente e dê um passo curto à frente sem girar a lombar."],
         effect: "Solta a frente dos ombros."
       },
@@ -2271,7 +2275,7 @@ const WORKOUT_PLAN = [
         animKey: "jump_rope",
         muscles: ["calves", "forearms", "abs"],
         progressions: ["8 × 20s pulo / 40s caminhada", "10 × 25s pulo / 35s pausa", "12 × 30s pulo / 30s pausa"],
-        why: "Começar com ~2m40s de salto efetivo diluídos em 8 minutos entrega estímulo aeróbico real (~8–10 METs) respeitando a adaptação óssea e tendínea de iniciantes.",
+        why: "Começar com ~2m40s de salto efetivo diluídos em 8 minutos entrega estímulo aeróbico real (~8,8 MET nos blocos de salto — Compendium 2024) respeitando a adaptação óssea e tendínea de iniciantes.",
         cues: ["Pouse leve na ponta/meio do pé. Se tropeçar, respire e retome sem pressa."],
         effect: "Melhora cardiovascular sem dor nas canelas."
       },
@@ -2280,19 +2284,19 @@ const WORKOUT_PLAN = [
         name: "Chin Tucks na Parede",
         equip: "Parede",
         sets: 2,
-        reps: 30,
+        reps: 35,
         repUnit: "seg",
         mode: "timed",
-        durationSec: 30,
-        targetLabel: "30s (10 × 3s)",
+        durationSec: 35,
+        targetLabel: "35s (~6 × 3s segurando)",
         rir: "Técnico",
         restSec: 45,
         animKey: "chin_tuck",
         muscles: ["neck", "upper_back"],
         progressions: ["Costas na parede segurando 3s", "Segurando 5s por rep"],
-        why: "Fortalece flexores cervicais profundos, reduzindo a cabeça projetada para frente.",
-        cues: ["Deslize o queixo reto para trás na horizontal encostando a nuca na parede."],
-        effect: "Alinhamento cervical e postura ereta."
+        why: "Jull et al. (2008): contrações sustentadas de 3s fortalecem flexores cervicais profundos e melhoram o controle da cabeça sem tensionar o trapézio superior.",
+        cues: ["Deslize o queixo reto para trás na horizontal encostando a nuca na parede e segure 3s."],
+        effect: "Resistência cervical e alinhamento ativo."
       },
       {
         id: "wed_4",
@@ -2309,9 +2313,9 @@ const WORKOUT_PLAN = [
         animKey: "dead_hang",
         muscles: ["forearms", "lats", "upper_back"],
         progressions: ["Pés tocando leve no chão/cadeira", "Suspensão total 20s", "Suspensão total 30–40s"],
-        why: "Descomprime discos vertebrais e desenvolve força de pegada de forma progressiva sem irritar tendões dos dedos.",
+        why: "Desenvolve força de pegada e mobilidade de ombros acima da cabeça de forma progressiva sem irritar tendões dos dedos.",
         cues: ["Se a pegada cansar cedo, encoste a ponta dos pés na cadeira para aliviar parte do peso."],
-        effect: "Alívio espinhal e antebraços mais fortes."
+        effect: "Conforto nos ombros e antebraços mais fortes."
       },
       {
         id: "wed_5",
@@ -2331,7 +2335,7 @@ const WORKOUT_PLAN = [
         progressions: ["Expiração de 6 segundos"],
         why: "Mantém a mobilidade do quadril e reduz tônus simpático pós-cardio.",
         cues: ["Inspire em 4s e expire em 6s mantendo o glúteo de trás firme."],
-        effect: "Recuperação acelerada e pelve solta."
+        effect: "Recuperação acelerada e quadril solto."
       }
     ]
   },
@@ -2343,11 +2347,11 @@ const WORKOUT_PLAN = [
     type: "strength",
     tag: "Upper B",
     title: "Upper B — Peito, Costas e Braços",
-    subtitle: "Segunda dose semanal (Schoenfeld 2019) sem empilhar variações avançadas de flexão no mesmo dia.",
-    estMin: 28,
-    met: 4.8,
+    subtitle: "Segunda dose semanal (Schoenfeld 2019) com equilíbrio real entre puxar e empurrar, poupando os punhos.",
+    estMin: 30,
+    met: 3.8,
     xp: 120,
-    scienceWhy: "Após 48–72h de segunda, o tronco superior está pronto para novo estímulo com Chin-Up negativas (96% MVIC bíceps — Youdas 2010) e empurrar ajustado ao nível iniciante.",
+    scienceWhy: "Após 48–72h de segunda, Upper B combina Chin-Up negativas (96% MVIC bíceps — Youdas 2010), Remada horizontal (equilibrando puxar:empurrar em >1,2:1) e flexões calibradas para iniciante.",
     exercises: [
       {
         id: "thu_1",
@@ -2385,7 +2389,7 @@ const WORKOUT_PLAN = [
       },
       {
         id: "thu_3",
-        name: "Flexão Inclinada Baixa (Sofá → Chão → Declinada)",
+        name: "Flexão Inclinada Baixa (Sofá → Chão)",
         equip: "Sofá, degrau ou chão",
         sets: 3,
         reps: 6,
@@ -2393,7 +2397,7 @@ const WORKOUT_PLAN = [
         targetLabel: "5–8 reps (mãos elevadas)",
         rir: "RIR 2–3",
         restSec: 90,
-        animKey: "decline_pushup",
+        animKey: "pushup",
         muscles: ["chest", "front_delts", "triceps", "abs"],
         progressions: ["Mãos no sofá/degrau (mais acessível)", "Flexão padrão no chão", "Pés elevados (declinada — só após 3×12 no chão)"],
         why: "Flexão declinada carrega ~75% do peso corporal (Ebben et al., 2011) — pesada demais para iniciantes. Começar com mãos elevadas e abaixar a altura gradualmente garante sobrecarga progressiva real.",
@@ -2419,20 +2423,20 @@ const WORKOUT_PLAN = [
       },
       {
         id: "thu_5",
-        name: "Flexão Pike Adaptada (2ª Dose)",
-        equip: "Peso corporal",
-        sets: 2,
-        reps: 6,
+        name: "Remada no Batente da Porta (2ª Dose)",
+        equip: "Batente de porta ou toalha",
+        sets: 3,
+        reps: 8,
         repUnit: "reps",
-        targetLabel: "5–8 reps (joelhos)",
+        targetLabel: "6–10 reps",
         rir: "RIR 2",
         restSec: 75,
-        animKey: "lateral_raise",
-        muscles: ["side_delts", "front_delts"],
-        progressions: ["Joelhos apoiados em V invertido", "Flexão Pike no chão", "Pausa 1s embaixo"],
-        why: "Segunda dose semanal para ombros em volume moderado (2 séries) para preservar qualidade técnica.",
-        cues: ["Joelhos apoiados, quadril alto e desça controlado por 2,5 segundos."],
-        effect: "Contorno e força dos ombros."
+        animKey: "band_row",
+        muscles: ["upper_back", "lats", "rear_delts", "biceps"],
+        progressions: ["Pés mais atrás (mais leve)", "Pés mais à frente (mais inclinado)", "Pausa 1s apertando as escápulas"],
+        why: "Segunda dose semanal de tração horizontal (Schoenfeld et al., 2016) para manter razão puxar:empurrar acima de 1:1 e evitar empilhar 3 variações de flexão nos punhos no mesmo dia.",
+        cues: ["Segure o batente firme (ou toalha), corpo reto inclinado atrás.", "Puxe o peito à frente juntando as escápulas e controle a volta em 2,8s."],
+        effect: "Costas médias fortes, postura aberta e ombros equilibrados."
       },
       {
         id: "thu_6",
@@ -2468,7 +2472,7 @@ const WORKOUT_PLAN = [
         progressions: ["Prancha joelhos c/ retroversão", "Prancha RKC 20s (glúteos firmes)", "Prancha RKC 30s puxando cotovelos p/ pés"],
         why: "Schoenfeld et al. (2014) demonstraram >2× mais ativação abdominal na prancha RKC do que na passiva — por isso séries curtas de 15–25s com qualidade máxima superam pranchas longas com lombar caída.",
         cues: ["Aperte glúteos forte, encaixe o quadril e puxe os cotovelos em direção aos pés sem movê-los."],
-        effect: "Estabilidade abdominal contra anteversão pélvica."
+        effect: "Estabilidade abdominal e controle pélvico."
       }
     ]
   },
@@ -2481,10 +2485,10 @@ const WORKOUT_PLAN = [
     tag: "Lower B",
     title: "Lower B — Unilateral e Abdômen",
     subtitle: "Força unilateral com progressões acessíveis, sem exigir equilíbrio avançado ou pegada esgotada.",
-    estMin: 26,
-    met: 4.8,
+    estMin: 30,
+    met: 4.0,
     xp: 120,
-    scienceWhy: "Trabalho unilateral corrige assimetrias e alonga flexores do quadril dinamicamente; 2 séries bem descansadas (60–90s) evitam fadiga excessiva nas pernas de iniciantes.",
+    scienceWhy: "Trabalho unilateral corrige assimetrias e melhora a estabilidade do quadril; 2 séries bem descansadas (60–90s) evitam fadiga excessiva nas pernas de iniciantes.",
     exercises: [
       {
         id: "fri_1",
@@ -2510,32 +2514,34 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 6,
         repUnit: "reps",
+        perSide: true,
         targetLabel: "6–8 / perna",
         rir: "RIR 2–3",
         restSec: 90,
         animKey: "bulgarian_split",
         muscles: ["quads", "glutes"],
         progressions: ["Afundo estático (2 pés no chão)", "Búlgaro c/ mão apoiada na parede", "Búlgaro livre com pé no sofá"],
-        why: "O Búlgaro livre é muito intenso para iniciantes; começar com Afundo Estático (ou Búlgaro segurando na parede) constrói força unilateral de coxa e glúteo com total segurança.",
-        cues: ["Dê um passo largo (ou apoie o pé traseiro no sofá segurando na parede).", "Desça o joelho de trás rumo ao chão em 3s mantendo o tronco estável."],
-        effect: "Pernas fortes e alongamento dinâmico de psoas."
+        why: "O Búlgaro livre é muito intenso para iniciantes; começar com Afundo Estático (ou Búlgaro segurando na parede) constrói força unilateral de coxa e glúteo com segurança. O player guia as duas pernas com 6s de troca.",
+        cues: ["Dê um passo largo (ou apoie o pé traseiro no sofá segurando na parede).", "Desça o joelho de trás rumo ao chão em 3s mantendo o tronco estável; troque a perna no aviso."],
+        effect: "Pernas fortes e estabilidade unilateral."
       },
       {
         id: "fri_3",
-        name: "Elevação Pélvica Unilateral (ou Bilateral)",
+        name: "Elevação Pélvica Unilateral",
         equip: "Peso corporal ou Mini Band",
         sets: 2,
         reps: 8,
         repUnit: "reps",
+        perSide: true,
         targetLabel: "8–10 / lado",
         rir: "RIR 2",
         restSec: 60,
         animKey: "glute_bridge",
         muscles: ["glutes", "hamstrings"],
-        progressions: ["Bilateral c/ Mini Band nos joelhos", "Unilateral livre", "Unilateral c/ pausa 2s no topo"],
-        why: "Corrige assimetrias pélvicas com volume controlado e 60s de descanso.",
-        cues: ["Mantenha os dois lados do quadril nivelados sem rodar a pelve."],
-        effect: "Estabilidade e força pélvica."
+        progressions: ["Unilateral com pé de apoio próximo", "Unilateral livre c/ pausa 1s", "Unilateral c/ pausa 2s no topo"],
+        why: "Corrige assimetrias pélvicas com volume controlado e 60s de descanso. O player guia lado esquerdo, pausa 6s para trocar e depois lado direito.",
+        cues: ["Mantenha os dois lados do quadril nivelados sem rodar a pelve; troque a perna no aviso."],
+        effect: "Estabilidade e força glútea bilateral equilibrada."
       },
       {
         id: "fri_4",
@@ -2544,13 +2550,14 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 8,
         repUnit: "reps",
+        perSide: true,
         targetLabel: "6–8 / perna",
         rir: "RIR 2",
         restSec: 75,
         animKey: "rdl",
         muscles: ["hamstrings", "glutes", "upper_back"],
         progressions: ["Com ponta do pé de trás apoiada (B-Stance)", "Unilateral livre descendo em 3s"],
-        why: "Segunda dose semanal para posteriores de coxa e equilíbrio anti-APT.",
+        why: "Segunda dose semanal para posteriores de coxa com guia bilateral automático (6s de troca entre pernas).",
         cues: ["Empurre o quadril para trás mantendo joelho da frente macio e coluna neutra."],
         effect: "Cadeia posterior resistente."
       },
@@ -2578,13 +2585,13 @@ const WORKOUT_PLAN = [
         sets: 2,
         reps: 10,
         repUnit: "reps",
-        targetLabel: "10–12 reps (pausa embaixo)",
+        targetLabel: "10–12 reps (bilateral)",
         rir: "RIR 2",
         restSec: 60,
         animKey: "calf_raise",
         muscles: ["calves"],
-        progressions: ["Bilateral no chão/degrau", "Unilateral segurando na parede", "Unilateral no degrau c/ pausa 2s"],
-        why: "Pausar no ponto alongado gera mais hipertrofia nas panturrilhas (Kassiano et al., 2023) e 2×10 evita dor extrema ao caminhar nas primeiras semanas.",
+        progressions: ["Bilateral no chão/degrau (10–12 reps)", "Unilateral segurando na parede (10/perna)", "Unilateral no degrau c/ pausa 2s embaixo"],
+        why: "Pausar no ponto alongado gera mais hipertrofia nas panturrilhas (Kassiano et al., 2023) e 2×10 bilateral evita dor extrema ao caminhar nas primeiras semanas.",
         cues: ["Desça em 2,5s, pause 1,5s no fundo e suba no máximo."],
         effect: "Panturrilhas firmes e tornozelo protegido para a corda."
       }
@@ -2599,8 +2606,8 @@ const WORKOUT_PLAN = [
     tag: "Ativa 2",
     title: "Recuperação Ativa 2 — Corda e Escápulas",
     subtitle: "Cardio intervalado acessível para iniciantes e controle escapular leve.",
-    estMin: 20,
-    met: 6.8,
+    estMin: 17,
+    met: 4.4,
     xp: 100,
     scienceWhy: "Fecha a semana com estímulo cardiovascular progressivo sem sobrecarregar tendões nem prejudicar o reparo muscular de sexta.",
     exercises: [
@@ -2658,9 +2665,9 @@ const WORKOUT_PLAN = [
         animKey: "wall_angels",
         muscles: ["upper_back", "rear_delts", "abs"],
         progressions: ["Pés a 20cm da parede", "Pés a 10cm mantendo lombar e mãos encostadas"],
-        why: "Integra correção de lombar (retroversão) e rotação externa dos ombros ao mesmo tempo.",
+        why: "Treina controle escapular e mobilidade torácica mantendo costelas e lombar estáveis.",
         cues: ["Encoste lombar, meio das costas, nuca e costas das mãos na parede.", "Deslize os braços em Y devagar sem descolar a lombar."],
-        effect: "Reeducação postural global perceptível na hora."
+        effect: "Mobilidade de ombros e alinhamento ativo."
       },
       {
         id: "sat_4",
@@ -2677,7 +2684,7 @@ const WORKOUT_PLAN = [
         progressions: ["Ponta do pé na cadeira", "Sem apoio (braços retos)", "Pausa 2s no topo"],
         why: "Isola o trapézio inferior e fortalece o início da puxada da barra fixa sem fadigar os braços.",
         cues: ["Braços 100% retos; puxe apenas os ombros para baixo, longe das orelhas."],
-        effect: "Estabilidade escapular e postura mais alta."
+        effect: "Estabilidade escapular e base para barra fixa."
       }
     ]
   },
@@ -2689,11 +2696,11 @@ const WORKOUT_PLAN = [
     type: "rest",
     tag: "Reset",
     title: "Domingo — Reset Fisiológico",
-    subtitle: "Mobilidade suave de 12 minutos ou descanso consciente validado para consolidação semanal.",
-    estMin: 12,
-    met: 2.5,
+    subtitle: "Mobilidade suave de 11 minutos ou descanso consciente validado para consolidação semanal.",
+    estMin: 11,
+    met: 2.3,
     xp: 60,
-    scienceWhy: "O descanso planejado restaura o sistema nervoso central, normaliza o cortisol e consolida a hipertrofia da semana sem romper o hábito.",
+    scienceWhy: "O descanso planejado restaura o sistema nervoso central, reduz fadiga acumulada e consolida as adaptações musculares da semana sem romper o hábito.",
     exercises: [
       {
         id: "sun_1",
@@ -2713,7 +2720,7 @@ const WORKOUT_PLAN = [
         progressions: ["Suave 30s"],
         why: "Solta a tensão anterior dos ombros.",
         cues: ["Respire lento sem forçar."],
-        effect: "Postura aberta no descanso."
+        effect: "Conforto torácico no descanso."
       },
       {
         id: "sun_2",
@@ -2779,30 +2786,30 @@ const WORKOUT_PLAN = [
 
 const MIN_PROTOCOL = {
   id: "min_6",
-  title: "Versão curta de 6 minutos",
-  why: "Comportamento (BJ Fogg): nos dias sem energia, completar 6 minutos mantém sua rotina ativa e evita a desistência do tudo-ou-nada.",
-  estMin: 6,
-  met: 5.5,
+  title: "Versão curta de 7 minutos",
+  why: "Comportamento (BJ Fogg): nos dias sem energia, completar 7 minutos mantém sua rotina ativa e evita a desistência do tudo-ou-nada.",
+  estMin: 7,
+  met: 4.5,
   xp: 55,
   exercises: [
-    { id: "min_1", name: "Pull-Apart c/ Mini Band", equip: "Mini Band", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × 10 reps", rir: "RIR 2–3", restSec: 45, animKey: "band_pull_apart", muscles: ["rear_delts", "upper_back"] },
-    { id: "min_2", name: "Flexão Inclinada / Chão", equip: "Sofá ou chão", sets: 2, reps: 6, repUnit: "reps", targetLabel: "2 × 6 reps (RIR 2)", rir: "RIR 2", restSec: 60, animKey: "pushup", muscles: ["chest", "triceps", "abs"] },
-    { id: "min_3", name: "Corda Leve (3 Rounds)", equip: "Corda de pular", sets: 1, reps: 3, repUnit: "rounds", mode: "interval", isInterval: true, workSec: 20, intervalRestSec: 20, rounds: 3, targetLabel: "3 × 20s/20s", rir: "Leve", restSec: 20, animKey: "jump_rope", muscles: ["calves", "quads"] }
+    { id: "min_1", name: "Pull-Apart c/ Mini Band", equip: "Mini Band", sets: 2, reps: 10, repUnit: "reps", targetLabel: "2 × 10 reps", rir: "RIR 2–3", restSec: 45, animKey: "band_pull_apart", muscles: ["rear_delts", "upper_back"], cues: ["Mini Band nas mãos/punhos; abra juntando as escápulas."] },
+    { id: "min_2", name: "Flexão Inclinada / Chão", equip: "Sofá ou chão", sets: 2, reps: 6, repUnit: "reps", targetLabel: "2 × 6 reps (RIR 2)", rir: "RIR 2", restSec: 60, animKey: "pushup", muscles: ["chest", "triceps", "abs"], cues: ["Mãos no sofá/mesa (ou chão); desça em 2,5s e empurre firme."] },
+    { id: "min_3", name: "Corda Leve (3 Rounds)", equip: "Corda de pular", sets: 1, reps: 3, repUnit: "rounds", mode: "interval", isInterval: true, workSec: 20, intervalRestSec: 20, rounds: 3, targetLabel: "3 × 20s/20s", rir: "Leve", restSec: 20, animKey: "jump_rope", muscles: ["calves", "quads"], cues: ["Saltos baixos (2 cm) nos 20s e marcha leve nos 20s de pausa."] }
   ]
 };
 
 const MYTH_BUSTERS = [
   {
     q: "Preciso de halteres e academia; elástico não dá músculo.",
-    a: "Falso. Meta-análise de Lopes et al. (2019) provou ganhos de força e massa magra estatisticamente equivalentes entre resistência elástica e pesos livres quando o esforço é igualado. Calatayud et al. (2015) mostraram a mesma ativação do supino em flexões e exercícios com peso corporal."
+    a: "Falso. Meta-análise de Lopes et al. (2019) provou ganhos de força e massa magra estatisticamente equivalentes entre resistência elástica e pesos livres quando o esforço é igualado. Calatayud et al. (2015) mostraram ativação similar à do supino em flexões equiparadas."
   },
   {
     q: "Ficar dolorido é ácido lático acumulado no músculo.",
-    a: "Falso. O lactato é removido em 30 a 60 minutos. A dor tardia (DOMS, 24–72h) resulta de microestresse excêntrico que libera bradicinina e NGF sensibilizando receptores nervosos (Mizumura & Taguchi; Sonkodi). Pelo Repeated Bout Effect, após 2 semanas essa dor cai bastante."
+    a: "Falso. O lactato é removido em 30 a 60 minutos. A dor tardia (DOMS, 24–72h) resulta de microestresse excêntrico que libera bradicinina e NGF sensibilizando receptores nervosos (Mizumura & Taguchi, 2016). Pelo Repeated Bout Effect, após ~2 semanas essa dor cai bastante."
   },
   {
     q: "Tenho que treinar o mesmo músculo todo dia até não aguentar mais.",
-    a: "Falso. Cada grupo muscular responde melhor a 2 estímulos semanais com 48–72h de recuperação (Schoenfeld et al., 2016, 2019). Além disso, Robinson et al. (2024) mostraram que parar a 1–2 reps da falha gera quase a mesma hipertrofia com muito menos desgaste."
+    a: "Falso. Cada grupo muscular responde melhor a ~2 estímulos semanais com 48–72h de recuperação (Schoenfeld et al., 2016, 2019). Além disso, Robinson et al. (2024) mostraram que parar a 2–3 reps da falha em iniciantes gera excelente hipertrofia com muito menos desgaste."
   },
   {
     q: "Flexão de braço não hipertrofia o peitoral como o supino.",
@@ -2810,7 +2817,7 @@ const MYTH_BUSTERS = [
   },
   {
     q: "Preciso comer 3g/kg de proteína e comprar suplementos caros.",
-    a: "Falso. Morton et al. (2018) analisaram 49 estudos e localizaram o platô em 1,62 g/kg/dia (~95 g para seus 59 kg) — facilmente alcançado com ovos, frango, leite, iogurte, feijão e atum."
+    a: "Falso. Morton et al. (2018) analisaram 49 estudos e localizaram o platô médio em 1,62 g/kg/dia (~95 g para quem pesa 59 kg) — facilmente alcançado com ovos, frango, leite, iogurte proteico, feijão e atum, distribuídos em 3–4 refeições (Schoenfeld & Aragon, 2018)."
   },
   {
     q: "Descansar 30 segundos entre séries gera mais hipertrofia.",
@@ -2895,7 +2902,7 @@ const EXERCISE_MEDIA = {
     modelVideo: "./models/band_pull_apart.mp4",
     ytId: "uneB1xzRpP0",
     ytTitle: "Mini Band Shoulder External Rotation",
-    source: "Modelo 3D · FitnessProgramer"
+    source: "Ref. escapular 3D · Rotação externa no vídeo"
   },
   band_curl: {
     gif: "./models/band_curl.png",
@@ -3119,7 +3126,7 @@ const EXERCISE_TEMPOS = {
   rdl:                { eccFirst: true, ecc: 3.0, bot: 0.8, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "INCLINAR", bot: "ALONGAR", con: "SUBIR", hold: "EQUILIBRAR" } },
   jump_rope:          { con: 0.3, hold: 0.0, ecc: 0.3, bot: 0.0, kind: "rope", ropeCue: "Saltos baixos (~100/min) girando pelos punhos" },
   chest_door_stretch: { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Peito aberto no batente sem girar lombar" },
-  chin_tuck:          { con: 1.8, hold: 2.0, ecc: 2.2, bot: 0.8, kind: "wave", verbs: { con: "RECOLHER", hold: "SEGURAR", ecc: "RELAXAR", bot: "PREPARAR" } },
+  chin_tuck:          { con: 1.0, hold: 3.0, ecc: 1.0, bot: 0.5, kind: "wave", verbs: { con: "RECOLHER", hold: "SEGURAR 3s", ecc: "RELAXAR", bot: "PREPARAR" } },
   dead_hang:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Ombros soltos · pés leves na cadeira se precisar" },
   rkc_plank:          { con: 4.0, hold: 0.5, ecc: 4.0, bot: 0.5, kind: "isometric", isoCue: "Contraia glúteos e abdômen · respire lento" },
   bulgarian_split:    { eccFirst: true, ecc: 3.0, bot: 0.8, con: 1.6, hold: 1.0, kind: "wave", verbs: { ecc: "AGACHAR", bot: "PAUSA", con: "SUBIR", hold: "EQUILIBRAR" } },
@@ -3443,7 +3450,7 @@ const CadenceEngine = {
     if (typeof requestAnimationFrame !== "function") return;
     const tick = (now) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+      const dt = Math.min(0.25, Math.max(0.001, (now - this.lastTs) / 1000));
       this.lastTs = now;
       this.step(dt);
       this.draw();
@@ -3585,7 +3592,7 @@ const CadenceEngine = {
       fg = "#575B66";
     } else if (pPhase === "switch") {
       badge = "TROCAR LADO";
-      cue = "Prepare o outro lado";
+      cue = `Prepare o lado direito (${formatTime((APP.player && APP.player.remainingSec) || 6)})`;
       bg = "#FEF7E6";
       fg = "#B45309";
     } else if (this.running) {
@@ -3664,12 +3671,16 @@ const CadenceEngine = {
     const isIso = this.tempo && this.tempo.kind === "isometric";
     const isRope = this.tempo && this.tempo.kind === "rope";
 
-    // Subtle peak / corridor tint
+    // Subtle peak / bottom tension corridor tint
     ctx.fillStyle = "rgba(21, 127, 92, 0.06)";
     if (isIso && pPhase === "work") {
       ctx.fillRect(0, yToPx(0.76), w, yToPx(0.4) - yToPx(0.76));
     } else if (!isRope && pPhase === "work") {
-      ctx.fillRect(0, padT - 4, w, usableH * 0.22);
+      if (this.tempo && this.tempo.eccFirst) {
+        ctx.fillRect(0, yToPx(0.22), w, usableH * 0.22 + 4);
+      } else {
+        ctx.fillRect(0, padT - 4, w, usableH * 0.22);
+      }
     }
 
     // Horizontal guides
@@ -4063,12 +4074,14 @@ function getRealWeekdayIndex() {
 function defaultState() {
   return {
     schemaVersion: 3,
-    protocolVersion: 2,
+    protocolVersion: 3,
     updatedAt: 0,
     profile: {
       heightCm: 160,
       weightKg: 59,
       age: 23,
+      sex: "male",
+      activityFactor: 1.45,
       implTime: "19:00",
       implPlace: "na sala com barra de porta, mini band e corda"
     },
@@ -4127,19 +4140,28 @@ function normalizeState(parsed) {
       }
     });
   }
+  if (prevProtocolVersion < 3) {
+    // thu_5 mudou de Flexão Pike para Remada no Batente da Porta (2ª Dose) p/ equilibrar puxar:empurrar
+    delete exerciseLogs.thu_5;
+  }
   const sessionProgress = parsed.sessionProgress && parsed.sessionProgress.date === today && parsed.sessionProgress.sets && typeof parsed.sessionProgress.sets === "object"
     ? { date: today, sets: { ...parsed.sessionProgress.sets } }
     : { date: today, sets: {} };
-  const proteinBuilder = parsed.proteinBuilder && parsed.proteinBuilder.date === today && parsed.proteinBuilder.counts && typeof parsed.proteinBuilder.counts === "object"
-    ? { date: today, counts: { ...parsed.proteinBuilder.counts } }
-    : { date: today, counts: {} };
-  const activeSession = prevProtocolVersion >= 2 && isActiveSessionFresh(parsed.activeSession) ? { ...parsed.activeSession } : null;
+  const rawCounts = parsed.proteinBuilder && parsed.proteinBuilder.date === today && parsed.proteinBuilder.counts && typeof parsed.proteinBuilder.counts === "object"
+    ? { ...parsed.proteinBuilder.counts }
+    : {};
+  if (rawCounts.yogurt && !rawCounts.yogurt_pro) {
+    rawCounts.yogurt_pro = rawCounts.yogurt;
+    delete rawCounts.yogurt;
+  }
+  const proteinBuilder = { date: today, counts: rawCounts };
+  const activeSession = prevProtocolVersion >= 3 && isActiveSessionFresh(parsed.activeSession) ? { ...parsed.activeSession } : null;
 
   return {
     ...def,
     ...parsed,
     schemaVersion: 3,
-    protocolVersion: 2,
+    protocolVersion: 3,
     updatedAt: Number(parsed.updatedAt) || 0,
     xp: Number(parsed.xp) || 0,
     streak: Number(parsed.streak) || 0,
@@ -4481,6 +4503,7 @@ const APP = {
   selectedDayIdx: getRealWeekdayIndex(),
   activeTab: "treino",
   workoutActive: false,
+  minProtocolActive: false,
   activeExIdx: 0,
   workoutElapsedSec: 0,
   workoutClockId: null,
@@ -4507,7 +4530,7 @@ const APP = {
   restTimer: {
     active: false,
     paused: false,
-    totalSec: 30,
+    totalSec: 60,
     remainingSec: 0,
     label: "Descanso",
     factIdx: 0,
@@ -4517,12 +4540,12 @@ const APP = {
   ropeTimer: {
     active: false,
     paused: false,
-    workSec: 30,
-    restSec: 30,
-    rounds: 14,
+    workSec: 20,
+    restSec: 40,
+    rounds: 8,
     currentRound: 1,
     phase: "work",
-    remainingSec: 30,
+    remainingSec: 20,
     totalWorkElapsedSec: 0,
     intervalId: null
   },
@@ -9704,6 +9727,18 @@ function calcKcal(met, minutes) {
   return Math.round(((met * 3.5 * w) / 200) * minutes);
 }
 
+function calcBmrAndTdee(profile) {
+  const p = profile || (APP.state && APP.state.profile) || {};
+  const w = Number(p.weightKg) || 59;
+  const h = Number(p.heightCm) || 160;
+  const age = Number(p.age) || 23;
+  const sexOffset = p.sex === "female" ? -161 : 5;
+  const act = Number(p.activityFactor) || 1.45;
+  const bmr = Math.round(10 * w + 6.25 * h - 5 * age + sexOffset);
+  const tdee = Math.round(bmr * act);
+  return { bmr, tdee, w, h, age, act };
+}
+
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);
@@ -9723,24 +9758,47 @@ function getRankInfo(xp) {
   return { current, next };
 }
 
-function recalculateStreakOnLog() {
-  const uniqueDates = Array.from(new Set(APP.state.history.map(h => h.date))).sort();
+function recalculateStreakOnLog(opts = {}) {
+  const uniqueDates = Array.from(new Set(APP.state.history.map(h => h.date).filter(Boolean))).sort();
   if (uniqueDates.length === 0) {
     APP.state.streak = 0;
     return;
   }
+  const todayMid = new Date(todayISO() + "T12:00:00");
+  const lastDate = new Date(uniqueDates[uniqueDates.length - 1] + "T12:00:00");
+  const daysSinceLast = Math.round((todayMid - lastDate) / 86400000);
+  let shieldsAvail = Math.max(0, Number(APP.state.shields) || 0);
+
+  // Se passaram >2 dias desde o último registro (ou 2 dias sem escudo), a ofensiva ativa expirou
+  if (daysSinceLast > 2 || (daysSinceLast === 2 && shieldsAvail <= 0)) {
+    APP.state.streak = 0;
+    return;
+  }
+  if (daysSinceLast === 2) {
+    shieldsAvail--;
+  }
+
   let streak = 1;
+  let bridgedLatestGap = false;
   for (let i = uniqueDates.length - 1; i > 0; i--) {
     const d1 = new Date(uniqueDates[i] + "T12:00:00");
     const d0 = new Date(uniqueDates[i - 1] + "T12:00:00");
     const diffDays = Math.round((d1 - d0) / 86400000);
     if (diffDays === 1) {
       streak++;
-    } else if (diffDays === 2 && APP.state.shields > 0) {
+    } else if (diffDays === 2 && shieldsAvail > 0) {
+      shieldsAvail--;
+      if (i === uniqueDates.length - 1) bridgedLatestGap = true;
       streak++;
     } else {
       break;
     }
+  }
+  if (opts.consumeShields && bridgedLatestGap && APP.state.shields > 0) {
+    APP.state.shields = Math.max(0, APP.state.shields - 1);
+  }
+  if (opts.consumeShields && streak > 0 && streak % 7 === 0 && APP.state.shields < 2) {
+    APP.state.shields = Math.min(2, APP.state.shields + 1);
   }
   APP.state.streak = streak;
   if (streak > APP.state.bestStreak) APP.state.bestStreak = streak;
@@ -9774,13 +9832,13 @@ function getWeeklySessionsCount() {
 function getRecentMuscleStateMap() {
   const map = {};
   Object.keys(MUSCLE_NAMES).forEach(k => { map[k] = "ready"; });
-  const now = new Date();
+  const nowMs = Date.now();
   APP.state.history.forEach(h => {
-    const hd = new Date(h.date + "T12:00:00");
-    const hoursAgo = (now - hd) / 3600000;
-    if (hoursAgo <= 24) {
+    const ts = Number(h.loggedAt) || new Date(h.date + "T12:00:00").getTime();
+    const hoursAgo = (nowMs - ts) / 3600000;
+    if (hoursAgo >= 0 && hoursAgo <= 24) {
       (h.muscles || []).forEach(m => { map[m] = "active"; });
-    } else if (hoursAgo <= 48) {
+    } else if (hoursAgo > 24 && hoursAgo <= 48) {
       (h.muscles || []).forEach(m => {
         if (map[m] !== "active") map[m] = "recovering";
       });
@@ -9866,8 +9924,13 @@ function clearPlayerTimers() {
   APP.player.autoTimeoutId = null;
 }
 
+function getActiveWorkoutDay() {
+  if (APP.minProtocolActive) return MIN_PROTOCOL;
+  return WORKOUT_PLAN[APP.selectedDayIdx];
+}
+
 function getCurrentActiveExercise() {
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  const day = getActiveWorkoutDay();
   return (day && (day.exercises[APP.activeExIdx] || day.exercises[0])) || null;
 }
 
@@ -9883,7 +9946,7 @@ function enterWorkPhase(ex, autoRun = true) {
     p.remainingSec = p.totalSec;
     if (p.running) playerStartInterval();
   } else if (p.mode === "interval") {
-    p.totalSec = ex.workSec || 30;
+    p.totalSec = ex.workSec || 20;
     p.remainingSec = p.totalSec;
     if (p.running) playerStartInterval();
   } else {
@@ -9910,14 +9973,14 @@ function initExercisePlayer(ex, opts = {}) {
     p.perSide = Boolean(ex.perSide);
     p.side = p.perSide ? "left" : null;
   } else if (mode === "interval") {
-    p.totalSets = ex.rounds || 10;
+    p.totalSets = ex.rounds || 8;
     p.perSide = false;
     p.side = null;
   } else {
     p.totalSets = ex.sets || 3;
-    p.perSide = false;
-    p.side = null;
-    p.repsVal = prevLog ? prevLog.lastReps : (ex.reps || 10);
+    p.perSide = Boolean(ex.perSide);
+    p.side = p.perSide ? "left" : null;
+    p.repsVal = prevLog ? prevLog.lastReps : (ex.reps || 8);
   }
 
   if (prepSec > 0) {
@@ -9937,6 +10000,7 @@ function playerStartInterval() {
 }
 
 function saveActiveSessionSnapshot(wasInWorkout = APP.workoutActive) {
+  if (APP.minProtocolActive) return;
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   if (!day) return;
   const p = APP.player || {};
@@ -9949,7 +10013,7 @@ function saveActiveSessionSnapshot(wasInWorkout = APP.workoutActive) {
     setIdx: p.setIdx || 0,
     phase: p.phase || "work",
     side: p.side || null,
-    repsVal: p.repsVal || 10,
+    repsVal: p.repsVal || 8,
     remainingSec: p.remainingSec || 0,
     totalSec: p.totalSec || 30,
     elapsedSec: APP.workoutElapsedSec || 0,
@@ -9971,6 +10035,7 @@ function restoreActiveWorkoutSession(opts = {}) {
   const autoStart = opts.autoStart !== undefined ? Boolean(opts.autoStart) : false;
   if (autoStart) SoundEngine.ensure();
   stopRestTimer();
+  APP.minProtocolActive = false;
   APP.selectedDayIdx = snap.dayIdx;
   const day = WORKOUT_PLAN[APP.selectedDayIdx];
   if (!day || !day.exercises || !day.exercises.length) return false;
@@ -10021,6 +10086,7 @@ function resumeActiveWorkout() {
 function startActiveWorkout(exIdx = 0) {
   SoundEngine.ensure();
   stopRestTimer();
+  APP.minProtocolActive = false;
   APP.workoutActive = true;
   APP.activeExIdx = exIdx;
   APP.workoutElapsedSec = 0;
@@ -10037,6 +10103,28 @@ function startActiveWorkout(exIdx = 0) {
   updateHeaderHUD();
   renderTreinoTab();
   saveActiveSessionSnapshot(true);
+}
+
+function startMinProtocolWorkout() {
+  closeSheet();
+  SoundEngine.ensure();
+  stopRestTimer();
+  APP.minProtocolActive = true;
+  APP.activeTab = "treino";
+  APP.workoutActive = true;
+  APP.activeExIdx = 0;
+  APP.workoutElapsedSec = 0;
+  APP.sessionDoneExIds = new Set();
+  APP.lastProgPct = 0;
+  const ex = getCurrentActiveExercise();
+  initExercisePlayer(ex, { prepSec: 3, autoStart: true });
+  clearInterval(APP.workoutClockId);
+  APP.workoutClockId = setInterval(() => {
+    APP.workoutElapsedSec++;
+  }, 1000);
+  SoundEngine.playStartGo();
+  updateHeaderHUD();
+  renderTreinoTab();
 }
 
 function handleWorkoutExitClick(ev) {
@@ -10058,12 +10146,14 @@ function exitActiveWorkout() {
     releaseCastWakeLock();
     applyCastUi();
   }
+  const wasMin = APP.minProtocolActive;
   APP.workoutActive = false;
+  APP.minProtocolActive = false;
   const p = APP.player || {};
-  const hasSessionProgress = APP.activeExIdx > 0 || (APP.sessionDoneExIds && APP.sessionDoneExIds.size > 0) || (p.setIdx || 0) > 0 || (APP.lastProgPct || 0) > 0;
+  const hasSessionProgress = !wasMin && (APP.activeExIdx > 0 || (APP.sessionDoneExIds && APP.sessionDoneExIds.size > 0) || (p.setIdx || 0) > 0 || (APP.lastProgPct || 0) > 0);
   if (hasSessionProgress) {
     saveActiveSessionSnapshot(false);
-  } else {
+  } else if (!wasMin) {
     clearActiveSessionSnapshot();
   }
   if (typeof TVNav !== "undefined" && TVNav.isTvActive()) {
@@ -10077,11 +10167,12 @@ const EXERCISE_TRANSITION_SEC = 60;
 
 function selectActiveExercise(idx) {
   CadenceEngine.stop();
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  const day = getActiveWorkoutDay();
+  if (!day || !day.exercises || !day.exercises.length) return;
   const bounded = Math.max(0, Math.min(day.exercises.length - 1, idx));
-  const changed = bounded !== APP.activeExIdx;
   APP.activeExIdx = bounded;
-  initExercisePlayer(day.exercises[bounded], { prepSec: changed ? EXERCISE_TRANSITION_SEC : 3, autoStart: true });
+  // Salto manual usa preparo curto de 3s; a transição automática após concluir mantém 60s de recuperação
+  initExercisePlayer(day.exercises[bounded], { prepSec: 3, autoStart: true });
   if (APP.workoutActive) saveActiveSessionSnapshot(true);
   renderTreinoTab();
 }
@@ -10119,11 +10210,11 @@ function playerReset() {
   clearInterval(p.intervalId);
   p.intervalId = null;
   p.running = false;
-  if (p.phase === "switch") p.totalSec = 5;
-  else if (p.phase === "rest") p.totalSec = p.mode === "interval" ? (ex.intervalRestSec || 30) : (ex.restSec || 30);
+  if (p.phase === "switch") p.totalSec = 6;
+  else if (p.phase === "rest") p.totalSec = p.mode === "interval" ? (ex.intervalRestSec || 40) : (ex.restSec || 60);
   else if (p.phase === "prep") p.totalSec = p.totalSec || 3;
   else if (p.mode === "reps") p.totalSec = Math.max(5, Math.ceil((p.repsVal * getRepCycleSec(ex.animKey)) / (CadenceEngine.speed || 1)));
-  else p.totalSec = p.mode === "interval" ? (ex.workSec || 30) : (ex.durationSec || ex.reps || 30);
+  else p.totalSec = p.mode === "interval" ? (ex.workSec || 20) : (ex.durationSec || ex.reps || 30);
   p.remainingSec = p.totalSec;
   renderPlayerPanel();
   CadenceEngine.reset();
@@ -10144,9 +10235,17 @@ function playerAdjustReps(delta) {
   const p = APP.player;
   p.repsVal = Math.max(1, (p.repsVal || 1) + delta);
   if (p.mode === "reps" && p.phase === "work" && ex) {
-    const cycle = getRepCycleSec(ex.animKey);
-    p.totalSec = Math.max(5, Math.ceil((p.repsVal * cycle) / (CadenceEngine.speed || 1)));
-    p.remainingSec = p.totalSec;
+    CadenceEngine.targetReps = p.repsVal;
+    const maxDur = CadenceEngine.getMaxDurationSec();
+    const spd = CadenceEngine.speed || 1;
+    p.totalSec = Math.max(5, Math.ceil(maxDur / spd));
+    if (CadenceEngine.elapsed >= maxDur - 1e-6 || CadenceEngine.repCount >= p.repsVal) {
+      p.remainingSec = 0;
+      renderPlayerPanel();
+      playerCompleteRepSet();
+      return;
+    }
+    p.remainingSec = Math.max(1, Math.ceil((maxDur - CadenceEngine.elapsed) / spd));
   }
   renderPlayerPanel();
   CadenceEngine.syncWithPlayer();
@@ -10162,7 +10261,7 @@ function recordSetDone(ex, setIdx, val) {
     lastProgIdx: prevLog ? (prevLog.lastProgIdx || 0) : 0,
     date: todayISO()
   };
-  if (APP.workoutActive) {
+  if (APP.workoutActive && !APP.minProtocolActive) {
     saveActiveSessionSnapshot(true);
   } else {
     saveState();
@@ -10175,11 +10274,26 @@ function playerCompleteRepSet() {
   const ex = getCurrentActiveExercise();
   if (!ex) return;
   const p = APP.player;
+
+  if (p.perSide && p.side === "left") {
+    SoundEngine.playRopePhase("rest");
+    p.phase = "switch";
+    p.totalSec = 6;
+    p.remainingSec = 6;
+    p.running = true;
+    playerStartInterval();
+    renderPlayerPanel();
+    updateWorkoutProgressBar(true);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
+    CadenceEngine.onPhaseChange();
+    return;
+  }
+
   recordSetDone(ex, p.setIdx, p.repsVal);
   if (p.setIdx + 1 < p.totalSets) {
     SoundEngine.playSetDone();
     p.phase = "rest";
-    p.totalSec = ex.restSec || 30;
+    p.totalSec = ex.restSec || 60;
     p.remainingSec = p.totalSec;
     p.running = true;
     playerStartInterval();
@@ -10221,8 +10335,8 @@ function onPlayerPhaseZero() {
       if (p.perSide && p.side === "left") {
         SoundEngine.playRopePhase("rest");
         p.phase = "switch";
-        p.totalSec = 5;
-        p.remainingSec = 5;
+        p.totalSec = 6;
+        p.remainingSec = 6;
         p.running = true;
         if (!p.intervalId) playerStartInterval();
         renderPlayerPanel();
@@ -10235,7 +10349,7 @@ function onPlayerPhaseZero() {
       if (p.setIdx + 1 < p.totalSets) {
         SoundEngine.playSetDone();
         p.phase = "rest";
-        p.totalSec = ex.restSec || 30;
+        p.totalSec = ex.restSec || 60;
         p.remainingSec = p.totalSec;
         p.running = true;
         if (!p.intervalId) playerStartInterval();
@@ -10289,7 +10403,7 @@ function onPlayerPhaseZero() {
       if (p.setIdx + 1 < p.totalSets) {
         SoundEngine.playRopePhase("rest");
         p.phase = "rest";
-        p.totalSec = ex.intervalRestSec || 30;
+        p.totalSec = ex.intervalRestSec || 40;
         p.remainingSec = p.totalSec;
         p.running = true;
         if (!p.intervalId) playerStartInterval();
@@ -10324,9 +10438,21 @@ function onPlayerPhaseZero() {
     }
   }
 
+  if (p.mode === "reps" && p.phase === "switch") {
+    SoundEngine.playRopePhase("work");
+    p.side = "right";
+    enterWorkPhase(ex, true);
+    renderPlayerPanel();
+    updateWorkoutProgressBar(false);
+    if (APP.workoutActive) saveActiveSessionSnapshot(true);
+    CadenceEngine.onPhaseChange();
+    return;
+  }
+
   if (p.mode === "reps" && p.phase === "rest") {
     SoundEngine.playStartGo();
     p.setIdx++;
+    p.side = p.perSide ? "left" : null;
     enterWorkPhase(ex, true);
     renderPlayerPanel();
     updateWorkoutProgressBar(false);
@@ -10357,6 +10483,9 @@ function playerTick() {
     const pct = p.totalSec > 0 ? Math.max(0, Math.min(1, p.remainingSec / p.totalSec)) : 0;
     ringEl.setAttribute("stroke-dashoffset", String(PLAYER_RING_CIRC * (1 - pct)));
   }
+  if (p.phase === "switch") {
+    CadenceEngine.updateHudDom();
+  }
 }
 
 function playerSkipPhase() {
@@ -10377,7 +10506,8 @@ function playerSkipPhase() {
 function advanceExerciseAuto(transitionRestSec = EXERCISE_TRANSITION_SEC) {
   CadenceEngine.stop();
   clearPlayerTimers();
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  const day = getActiveWorkoutDay();
+  if (!day || !day.exercises) return;
   if (APP.activeExIdx + 1 < day.exercises.length) {
     APP.activeExIdx++;
     initExercisePlayer(day.exercises[APP.activeExIdx], { prepSec: transitionRestSec, autoStart: true });
@@ -10403,7 +10533,7 @@ function isExerciseDone(ex) {
 }
 
 function calcOptimisticWorkoutProgress() {
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  const day = getActiveWorkoutDay();
   if (!day || !day.exercises || !day.exercises.length) return 0;
   const totalWeight = day.exercises.length;
   let completed = 0;
@@ -10576,6 +10706,7 @@ function renderPlayerPanel() {
     const maxDur = CadenceEngine.getMaxDurationSec();
     const pct = maxDur > 0 ? Math.max(0, Math.min(1, (maxDur - CadenceEngine.elapsed) / maxDur)) : 1;
     const offset = PLAYER_RING_CIRC * (1 - pct);
+    const sideLabel = p.perSide ? (p.side === "right" ? " · Dir" : " · Esq") : "";
     playBtn.className = "btn-circle-lg";
     playBtn.setAttribute("aria-label", p.running ? "Pausar" : "Iniciar");
     playBtn.innerHTML = p.running ? ICONS.pause : ICONS.play;
@@ -10594,10 +10725,16 @@ function renderPlayerPanel() {
         </div>
         <div class="player-meta">
           <div class="mono player-time-val" id="pl-time">${formatTime(p.remainingSec)}</div>
-          <div class="player-phase-label" style="color:#157F5C;">Série ${p.setIdx + 1}/${p.totalSets} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
+          <div class="player-phase-label" style="color:#157F5C;">Série ${p.setIdx + 1}/${p.totalSets}${sideLabel} · <span id="pl-rep-num" class="num">${Math.min(CadenceEngine.repCount, p.repsVal)}/${p.repsVal}</span> reps</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        ${p.perSide ? `
+          <div class="side-pills" style="margin-right:2px;">
+            <span class="side-pill ${p.side === 'left' ? 'active' : 'done'}">Esq</span>
+            <span class="side-pill ${p.side === 'right' ? 'active' : ''}">Dir</span>
+          </div>
+        ` : ""}
         <button class="btn-circle-sm" data-pl-btn="minus-reps" onclick="playerAdjustReps(-1)" aria-label="Diminuir">${ICONS.minus}</button>
         <span class="num" style="font-size:17px;font-weight:800;min-width:24px;text-align:center;">${p.repsVal}</span>
         <button class="btn-circle-sm" data-pl-btn="plus-reps" onclick="playerAdjustReps(1)" aria-label="Aumentar">${ICONS.plus}</button>
@@ -10664,7 +10801,7 @@ function renderPlayerPanel() {
 
 function renderTreinoTab() {
   const el = document.getElementById("tab-treino");
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
+  const day = APP.workoutActive ? getActiveWorkoutDay() : WORKOUT_PLAN[APP.selectedDayIdx];
   updateHeaderHUD();
 
   if (!APP.workoutActive) {
@@ -10686,7 +10823,7 @@ function renderTreinoTab() {
 
       <div class="row-between" style="margin-bottom:12px;">
         <span class="t-muted">${formatReadableToday()}</span>
-        <span class="tag num">${Math.min(weekly, 7)}/6 semana</span>
+        <span class="tag num">${Math.min(weekly, 6)}/6 meta semanal</span>
       </div>
 
       <div class="week-strip">
@@ -10700,7 +10837,7 @@ function renderTreinoTab() {
       </div>
 
       <div class="surface section-gap">
-        <div class="t-muted" style="margin-bottom:4px;">${day.estMin} min · ${day.exercises.length} exercícios · ~${estKcal} kcal</div>
+        <div class="t-muted" style="margin-bottom:4px;">${day.estMin} min · ${day.exercises.length} exercícios · ~${estKcal} kcal (est. bruta)</div>
         <h2 style="margin-bottom:14px;">${day.title}</h2>
 
         ${savedOtherDay ? `
@@ -10714,7 +10851,7 @@ function renderTreinoTab() {
           <div class="stack-8">
             <button class="btn btn-primary btn-block" id="btn-validate-rest" data-tv-primary="home" onclick="validateRestDay()">Validar descanso (+60 XP)</button>
             ${canResumeThisDay ? `<button class="btn btn-block" onclick="resumeActiveWorkout()">${ICONS.play}<span>Continuar mobilidade (${savedSnap.activeExIdx + 1}/${day.exercises.length})</span></button>` : ""}
-            <button class="btn btn-block" onclick="startActiveWorkout(0)">${ICONS.play}<span>${canResumeThisDay ? "Recomeçar mobilidade" : "Mobilidade 15 min"}</span></button>
+            <button class="btn btn-block" onclick="startActiveWorkout(0)">${ICONS.play}<span>${canResumeThisDay ? "Recomeçar mobilidade" : `Mobilidade ${day.estMin} min`}</span></button>
           </div>
         ` : canResumeThisDay ? `
           <button class="btn btn-primary btn-block" id="btn-resume-workout" data-tv-primary="home" onclick="resumeActiveWorkout()">
@@ -10723,7 +10860,7 @@ function renderTreinoTab() {
           </button>
           <div class="row-between" style="justify-content:center;gap:16px;margin-top:8px;">
             <button class="link-quiet" onclick="startActiveWorkout(0)">Recomeçar do zero</button>
-            <button class="link-quiet" onclick="openMinProtocolSheet()">Versão curta de 6 min</button>
+            <button class="link-quiet" onclick="openMinProtocolSheet()">Versão curta de ${MIN_PROTOCOL.estMin} min</button>
           </div>
         ` : `
           <button class="btn btn-primary btn-block" id="btn-start-workout" data-tv-primary="home" onclick="startActiveWorkout(0)">
@@ -10731,7 +10868,7 @@ function renderTreinoTab() {
             <span>Iniciar dia</span>
           </button>
           <div style="text-align:center;margin-top:8px;">
-            <button class="link-quiet" onclick="openMinProtocolSheet()">Versão curta de 6 min</button>
+            <button class="link-quiet" onclick="openMinProtocolSheet()">Versão curta de ${MIN_PROTOCOL.estMin} min</button>
           </div>
         `}
       </div>
@@ -10978,6 +11115,9 @@ function openExerciseSheet(exId) {
           </select>
         </div>
       ` : ""}
+      ${!ex.mode && ex.progressions && ex.progressions.length > 1 ? `
+        <div class="callout-note"><strong>Regra de Progressão Dupla (ACSM / Plotkin 2022):</strong> só adicione +1 rep quando fechar todas as séries com técnica limpa e RIR ≥ 2. Quando atingir o teto da faixa (${ex.targetLabel}) em todas as séries com folga, avance para o próximo nível e volte à base da faixa.</div>
+      ` : ""}
       ${ex.why ? `<div><h3>Por que está no seu treino</h3><p class="t-sec" style="margin-top:4px;">${ex.why}</p></div>` : ""}
       ${ex.cues ? `<div><h3>Pontos de execução</h3><ul style="margin-left:18px;margin-top:4px;color:var(--ink-2);font-size:14px;">${ex.cues.map(c => `<li style="margin-bottom:4px;">${c}</li>`).join("")}</ul></div>` : ""}
       ${ex.effect ? `<div class="callout-note"><strong>Efeito esperado:</strong> ${ex.effect}</div>` : ""}
@@ -11016,7 +11156,10 @@ function openMinProtocolSheet() {
         </div>
       `).join("")}
     </div>
-    <button class="btn btn-primary btn-block" onclick="completeMinProtocol(${kcal})">Concluir versão de 6 min (+${MIN_PROTOCOL.xp} XP · ~${kcal} kcal)</button>
+    <div class="stack-8">
+      <button class="btn btn-primary btn-block" onclick="startMinProtocolWorkout()">${ICONS.play}<span>Iniciar guiado (${MIN_PROTOCOL.estMin} min · ~${kcal} kcal)</span></button>
+      <button class="btn btn-block" onclick="completeMinProtocol(${kcal})">Já fiz — registrar direto (+${MIN_PROTOCOL.xp} XP)</button>
+    </div>
   `);
 }
 
@@ -11037,13 +11180,18 @@ function completeMinProtocol(kcal) {
 function finishWorkout() {
   CadenceEngine.stop();
   clearPlayerTimers();
-  const day = WORKOUT_PLAN[APP.selectedDayIdx];
-  const kcal = calcKcal(day.met, day.estMin);
+  const day = getActiveWorkoutDay();
+  const elapsedMin = Math.round((APP.workoutElapsedSec || 0) / 60);
+  // Usa duração real da sessão quando plausível (>=3 min), limitada a 1,5x o tempo estimado para não inflar calorias em pausas longas
+  const effectiveMin = elapsedMin >= 3
+    ? Math.min(Math.round(day.estMin * 1.5), elapsedMin)
+    : day.estMin;
+  const kcal = calcKcal(day.met, effectiveMin);
   const allMuscles = Array.from(new Set(day.exercises.flatMap(e => e.muscles)));
   openDebriefSheet({
     dayId: day.id,
     title: day.title,
-    minutes: day.estMin,
+    minutes: effectiveMin,
     kcal,
     xp: day.xp,
     muscles: allMuscles,
@@ -11076,16 +11224,16 @@ function openDebriefSheet(payload) {
   openSheet(`
     <div class="row-between" style="margin-bottom:12px;">
       <div>
-        <div class="t-muted">Resumo pós-sessão</div>
+        <div class="t-muted">Resumo pós-sessão${payload.minutes ? ` · ${payload.minutes} min` : ""}</div>
         <h2>${payload.title}</h2>
       </div>
       <button class="icon-btn" onclick="closeSheet()">${ICONS.close}</button>
     </div>
 
     <div class="grid-3" style="margin-bottom:14px;">
-      <div class="metric-box"><div class="t-muted">Gasto</div><div class="num" style="font-size:18px;font-weight:700;color:var(--muscle);">${payload.kcal} kcal</div></div>
+      <div class="metric-box"><div class="t-muted">Gasto bruto est.</div><div class="num" style="font-size:18px;font-weight:700;color:var(--muscle);">${payload.kcal} kcal</div></div>
       <div class="metric-box"><div class="t-muted">Experiência</div><div class="num" style="font-size:18px;font-weight:700;color:var(--accent);">+${payload.xp} XP</div></div>
-      <div class="metric-box"><div class="t-muted">Equivalência</div><div style="font-size:12px;font-weight:600;margin-top:2px;">${eqPao} pães · ${eqBolo} bolos</div></div>
+      <div class="metric-box"><div class="t-muted">Referência</div><div style="font-size:12px;font-weight:600;margin-top:2px;">${eqPao} pães · ${eqBolo} bolos</div></div>
     </div>
 
     ${payload.muscles.length ? `
@@ -11096,28 +11244,31 @@ function openDebriefSheet(payload) {
     ` : ""}
 
     <div class="callout-note" style="margin-bottom:14px;">
-      <strong>O que ocorre nas próximas 48h:</strong> O lactato é removido em 30–60 min. A síntese proteica permanece elevada por 24–48h (alvo: ~${Math.round((APP.state.profile.weightKg || 59) * 1.62)} g de proteína). Se surgir sensibilidade amanhã (DOMS), é sinalização de Bradicinina e NGF adaptando o tecido.
+      <strong>O que ocorre nas próximas 48h:</strong> O lactato é removido em 30–60 min. A síntese proteica permanece elevada por 24–48h (alvo: ~${Math.round((APP.state.profile.weightKg || 59) * 1.62)} g de proteína/dia). A dor muscular tardia (DOMS) só começa após 12–24h — se aparecer amanhã, é adaptação normal.
     </div>
 
     <div class="grid-2" style="margin-bottom:14px;">
       <div>
         <label class="t-muted" style="display:block;margin-bottom:4px;">Esforço médio (RIR)</label>
         <select id="debrief-rir">
-          <option value="3+">Leve (RIR 3+)</option>
-          <option value="1-2" selected>Ideal (RIR 1–2)</option>
+          <option value="4+">Muito leve (RIR 4+)</option>
+          <option value="2-3" selected>Ideal iniciante (RIR 2–3)</option>
+          <option value="1-2">Forte (RIR 1–2)</option>
           <option value="0">Falha (RIR 0)</option>
         </select>
       </div>
       <div>
-        <label class="t-muted" style="display:block;margin-bottom:4px;">Dor muscular (0–4)</label>
-        <select id="debrief-doms">
-          <option value="0">0 — Nenhuma</option>
-          <option value="1">1 — Leve</option>
-          <option value="2" selected>2 — Moderada</option>
-          <option value="3">3 — Forte (DOMS)</option>
-          <option value="4">4 — Muito forte</option>
+        <label class="t-muted" style="display:block;margin-bottom:4px;">Conforto articular agora</label>
+        <select id="debrief-joint" onchange="const w=document.getElementById('debrief-joint-warn');if(w)w.style.display=this.value==='2'?'block':'none';">
+          <option value="0" selected>0 — Sem dor articular</option>
+          <option value="1">1 — Leve incômodo</option>
+          <option value="2">2 — Dor articular aguda</option>
         </select>
       </div>
+    </div>
+
+    <div id="debrief-joint-warn" class="callout-note" style="display:none;margin-bottom:14px;border-color:var(--danger);color:var(--danger);">
+      <strong>Alerta articular:</strong> dor pontual em ombro, cotovelo, punho, joelho ou lombar não é cansaço muscular normal. Na próxima sessão, reduza amplitude/nível ou descanse a região; se persistir, procure avaliação presencial.
     </div>
 
     <button class="btn btn-primary btn-block" onclick="confirmDebriefAndSave()">Salvar sessão e atualizar ofensiva</button>
@@ -11127,11 +11278,12 @@ function openDebriefSheet(payload) {
 function confirmDebriefAndSave() {
   const p = window.__pendingDebrief;
   if (!p) return;
-  const rir = document.getElementById("debrief-rir")?.value || "1-2";
-  const doms = Number(document.getElementById("debrief-doms")?.value || 2);
+  const rir = document.getElementById("debrief-rir")?.value || "2-3";
+  const jointPain = Number(document.getElementById("debrief-joint")?.value || 0);
 
   APP.state.history.push({
     date: todayISO(),
+    loggedAt: Date.now(),
     dayId: p.dayId,
     title: p.title,
     minutes: p.minutes,
@@ -11139,16 +11291,17 @@ function confirmDebriefAndSave() {
     xp: p.xp,
     muscles: p.muscles,
     rir,
-    doms,
+    jointPain,
     hasRope: p.hasRope,
     isRestValidation: p.isRestValidation
   });
   APP.state.xp += p.xp;
   APP.state.totalKcal += p.kcal;
   APP.state.activeSession = null;
-  recalculateStreakOnLog();
+  recalculateStreakOnLog({ consumeShields: true });
   checkAchievements();
   APP.workoutActive = false;
+  APP.minProtocolActive = false;
   clearInterval(APP.workoutClockId);
   APP.workoutElapsedSec = 0;
   saveState();
@@ -11203,6 +11356,21 @@ function openEditProfileSheet() {
       <div><label class="t-muted">Altura (cm)</label><input class="input num" id="ep-height" type="number" value="${p.heightCm}"></div>
       <div><label class="t-muted">Peso (kg)</label><input class="input num" id="ep-weight" type="number" step="0.1" value="${p.weightKg}"></div>
       <div><label class="t-muted">Idade (anos)</label><input class="input num" id="ep-age" type="number" value="${p.age}"></div>
+      <div>
+        <label class="t-muted">Sexo biológico (equação Mifflin-St Jeor)</label>
+        <select id="ep-sex">
+          <option value="male" ${p.sex !== 'female' ? 'selected' : ''}>Masculino (+5)</option>
+          <option value="female" ${p.sex === 'female' ? 'selected' : ''}>Feminino (-161)</option>
+        </select>
+      </div>
+      <div>
+        <label class="t-muted">Rotina fora do treino (fator TDEE)</label>
+        <select id="ep-act">
+          <option value="1.3" ${Number(p.activityFactor) <= 1.35 ? 'selected' : ''}>Muito sentado (×1,30)</option>
+          <option value="1.45" ${(!p.activityFactor || (Number(p.activityFactor) > 1.35 && Number(p.activityFactor) <= 1.5)) ? 'selected' : ''}>Levemente ativo + treino em casa (×1,45)</option>
+          <option value="1.55" ${Number(p.activityFactor) > 1.5 ? 'selected' : ''}>Ativo no dia a dia (×1,55)</option>
+        </select>
+      </div>
     </div>
     <button class="btn btn-primary btn-block" onclick="saveProfileSheet()">Salvar alterações</button>
   `);
@@ -11212,20 +11380,26 @@ function saveProfileSheet() {
   const h = Number(document.getElementById("ep-height")?.value);
   const w = Number(document.getElementById("ep-weight")?.value);
   const a = Number(document.getElementById("ep-age")?.value);
+  const sex = document.getElementById("ep-sex")?.value;
+  const act = Number(document.getElementById("ep-act")?.value);
   if (h >= 120 && h <= 220) APP.state.profile.heightCm = h;
   if (w >= 35 && w <= 200) APP.state.profile.weightKg = w;
   if (a >= 14 && a <= 90) APP.state.profile.age = a;
+  if (sex === "male" || sex === "female") APP.state.profile.sex = sex;
+  if (act >= 1.2 && act <= 1.9) APP.state.profile.activityFactor = act;
   saveState();
   closeSheet();
   updateHeaderHUD();
   renderCorpoTab();
+  if (APP.activeTab === "guia") renderGuiaTab();
 }
 
 function renderCorpoTab() {
   const p = APP.state.profile;
-  const hM = (p.heightCm || 160) / 100;
-  const bmi = ((p.weightKg || 59) / (hM * hM)).toFixed(2);
-  const protTarget = Math.round((p.weightKg || 59) * 1.62);
+  const { bmr, tdee, w, h } = calcBmrAndTdee(p);
+  const hM = h / 100;
+  const bmi = (w / (hM * hM)).toFixed(2);
+  const protTarget = Math.round(w * 1.62);
   const muscleMap = getRecentMuscleStateMap();
 
   const el = document.getElementById("tab-corpo");
@@ -11234,17 +11408,17 @@ function renderCorpoTab() {
     <div class="surface section-gap">
       <div class="row-between" style="margin-bottom:12px;">
         <div>
-          <div class="t-muted">Triagem visual da foto lateral</div>
+          <div class="t-muted">Perfil antropométrico e metas</div>
           <h2>Perfil corporal e metas</h2>
         </div>
         <button class="btn btn-sm" onclick="openEditProfileSheet()">Editar</button>
       </div>
       <div class="grid-3">
-        <div class="metric-box"><div class="t-muted">Altura / Peso</div><div class="num" style="font-size:15px;font-weight:700;">${hM.toFixed(2).replace(".", ",")}m · ${p.weightKg}kg</div></div>
+        <div class="metric-box"><div class="t-muted">Altura / Peso</div><div class="num" style="font-size:15px;font-weight:700;">${hM.toFixed(2).replace(".", ",")}m · ${w}kg</div></div>
         <div class="metric-box"><div class="t-muted">IMC</div><div class="num" style="font-size:15px;font-weight:700;">${bmi} kg/m²</div></div>
         <div class="metric-box"><div class="t-muted">Proteína</div><div class="num" style="font-size:15px;font-weight:700;color:var(--accent);">${protTarget}g / dia</div></div>
       </div>
-      <p class="t-muted" style="margin-top:10px;">Nota factual: análise visual postural baseada na fotografia enviada; não substitui avaliação médica presencial se houver dor aguda.</p>
+      <p class="t-muted" style="margin-top:10px;">Nota factual: estimativas baseadas nos seus dados informados (${w} kg, ${hM.toFixed(2).replace(".", ",")} m, TDEE ~${tdee} kcal); não substitui avaliação médica ou fisioterapêutica presencial.</p>
     </div>
 
     <!-- Raio-X Postural -->
@@ -11253,8 +11427,8 @@ function renderCorpoTab() {
         <h3>Alinhamento postural lateral</h3>
       </div>
       <div class="segmented" style="margin-bottom:12px;">
-        <button class="seg-btn ${APP.state.postureView === 'current' ? 'active' : ''}" onclick="setPostureView('current')">Atual (foto)</button>
-        <button class="seg-btn ${APP.state.postureView === 'target' ? 'active' : ''}" onclick="setPostureView('target')">Alvo 8–12 sem</button>
+        <button class="seg-btn ${APP.state.postureView === 'current' ? 'active' : ''}" onclick="setPostureView('current')">Hábito sentado</button>
+        <button class="seg-btn ${APP.state.postureView === 'target' ? 'active' : ''}" onclick="setPostureView('target')">Alinhamento ativo</button>
       </div>
       ${renderPostureComparisonSVG(APP.state.postureView)}
     </div>
@@ -11266,28 +11440,28 @@ function renderCorpoTab() {
       ${renderBodyMuscleMapSVG(muscleMap)}
     </div>
 
-    <!-- 4 Achados da Foto (Progressive Disclosure) -->
+    <!-- Achados Baseados em Evidência -->
     <div class="surface section-gap">
-      <h3 style="margin-bottom:8px;">Diagnóstico da fotografia e plano de ação</h3>
+      <h3 style="margin-bottom:8px;">Fisiologia postural e plano de ação</h3>
       <details class="clean-acc" open>
-        <summary>1. Anteversão pélvica (APT) e abdômen projetado ${ICONS.chevronRight}</summary>
-        <p class="t-sec" style="margin-top:8px;">Na foto, o cós inclina à frente e a lombar arqueia, empurrando glúteos para trás e a barriga para frente apesar dos 59 kg normais. Meta-análises mostram redução de 2° a 6° da APT com alongamento de iliopsoas + Dead Bug + Elevação Pélvica + Prancha RKC (Terça e Sexta).</p>
+        <summary>1. Controle lombopélvico e anteversão pélvica (APT) ${ICONS.chevronRight}</summary>
+        <p class="t-sec" style="margin-top:8px;">Uma leve inclinação pélvica anterior (4°–7°) é normal em ~85% dos homens sem dor (Herrington, 2011) — não é um "defeito ósseo". O exercício não promete zerar ângulos estáticos (Vigotsky et al., 2016), mas fortalecer glúteos, abdômen profundo (Dead Bug e Prancha RKC) e mobilizar o quadril melhora o <strong>controle neuromuscular ativo</strong>, a sustentação abdominal e o conforto lombar.</p>
       </details>
       <details class="clean-acc">
-        <summary>2. Ombros protusos e cabeça anteriorizada (UCS) ${ICONS.chevronRight}</summary>
-        <p class="t-sec" style="margin-top:8px;">Orelha à frente do eixo do ombro e braços rodados para dentro fecham o tórax e reduzem ~2–3 cm da estatura visual. Solução no plano: Abertura na porta, Chin Tucks, Face Pull, Band Pull-Apart e Wall Angels.</p>
+        <summary>2. Ombros enrolados e pescoço de tela ${ICONS.chevronRight}</summary>
+        <p class="t-sec" style="margin-top:8px;">Longas horas no computador/celular reduzem a resistência dos estabilizadores escapulares e flexores cervicais profundos. No plano, isso é trabalhado com Abertura na porta, Chin Tucks (Jull et al., 2008), Rotação Externa c/ Mini Band, Pull-Apart, Remada na Porta (2×/semana) e Wall Angels — equilibrando puxar acima de empurrar (razão >1,2:1).</p>
       </details>
       <details class="clean-acc">
-        <summary>3. Estratégia V-Taper para resultados visuais rápidos ${ICONS.chevronRight}</summary>
-        <p class="t-sec" style="margin-top:8px;">Maisey et al. (1999) e Sell et al. (2017) mostraram que força percebida no tronco superior explica &gt;70% da atratividade física masculina. Em 1,60 m, ampliar deltoide lateral, dorsais, peito superior e braços transforma o caimento da camiseta muito mais rápido.</p>
+        <summary>3. Estratégia de proporção superior (V-Taper) ${ICONS.chevronRight}</summary>
+        <p class="t-sec" style="margin-top:8px;">Maisey et al. (1999) e Sell et al. (2017) mostraram que força percebida no tronco superior explica ~70% da variância da atratividade física masculina. Para seus ${hM.toFixed(2).replace(".", ",")} m e ${w} kg, desenvolver dorsais (Barra Fixa/Chin-Up negativas e Remadas), peitoral, ombros e braços melhora o caimento das roupas com constância.</p>
       </details>
       <details class="clean-acc">
         <summary>4. Recomposição corporal de iniciante (Barakat 2020) ${ICONS.chevronRight}</summary>
-        <p class="t-sec" style="margin-top:8px;">Saindo do sedentarismo, você ganha músculo enquanto perde gordura abdominal mantendo calorias próximas à manutenção (~2.000 kcal) com ~${protTarget}g de proteína diária e os 6 dias ativos da semana.</p>
+        <p class="t-sec" style="margin-top:8px;">Saindo do sedentarismo, é possível ganhar massa magra enquanto melhora a composição corporal mantendo calorias próximas à manutenção (estimativa atual: ~${tdee} kcal; TMB ${bmr} kcal), ~${protTarget}g de proteína/dia divididas em 3–4 refeições (Schoenfeld & Aragon, 2018) e 7–9h de sono (Nedeltcheva et al., 2010).</p>
       </details>
       <details class="clean-acc">
-        <summary>5. O que esperar de semanas 1 a 12 ${ICONS.chevronRight}</summary>
-        <p class="t-sec" style="margin-top:8px;"><strong>Sem 1–2:</strong> adaptação neural e queda da dor inicial. <strong>Sem 3–4:</strong> abdômen mais alinhado pela redução da APT. <strong>Sem 5–8:</strong> largura de ombros e braços visíveis para outras pessoas. <strong>Sem 9–12:</strong> consolidação da silhueta em V.</p>
+        <summary>5. O que esperar de semanas 1 a 12 (realismo científico) ${ICONS.chevronRight}</summary>
+        <p class="t-sec" style="margin-top:8px;"><strong>Sem 1–2:</strong> adaptação neural rápida e queda da dor inicial (Repeated Bout Effect). <strong>Sem 3–4:</strong> execução mais firme, melhor controle postural ativo e melhora de fôlego na corda. <strong>Sem 5–8:</strong> ganhos iniciais mensuráveis de força e firmeza muscular. <strong>Sem 9–12:</strong> evolução visual consolidada com progressão de carga/nível.</p>
       </details>
     </div>
   `;
@@ -11393,6 +11567,7 @@ function renderProgressoTab() {
   const totalKcal = APP.state.totalKcal || 0;
   const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - 6);
+  weekStart.setHours(0, 0, 0, 0);
   const weekKcal = APP.state.history
     .filter(h => new Date(h.date + "T12:00:00") >= weekStart)
     .reduce((acc, h) => acc + (h.kcal || 0), 0);
@@ -11437,12 +11612,12 @@ function renderProgressoTab() {
     <div class="surface section-gap">
       <div class="row-between" style="margin-bottom:6px;">
         <div>
-          <div class="t-muted">Fórmula METs (Compendium) para ${APP.state.profile.weightKg} kg</div>
-          <h2>${totalKcal} kcal queimadas</h2>
+          <div class="t-muted">METs (Compendium 2024 · gasto bruto est.) para ${APP.state.profile.weightKg} kg</div>
+          <h2>${totalKcal} kcal estimadas</h2>
         </div>
         <span class="tag tag-muscle num">7d: ${weekKcal} kcal</span>
       </div>
-      <p class="t-sec" style="margin-bottom:12px;">Equivalente energético a <strong>${fatGrams}g</strong> de reserva energética (7,7 kcal/g) ou às porções abaixo:</p>
+      <p class="t-sec" style="margin-bottom:12px;">Equivalência energética teórica de <strong>${fatGrams}g</strong> de energia lipídica (não significa perda linear de gordura — Hall et al., 2011; Pontzer et al., 2016) ou referência visual:</p>
 
       <div class="grid-2" style="margin-bottom:12px;">
         ${FOOD_EQUIVS.map(f => `
@@ -11453,7 +11628,7 @@ function renderProgressoTab() {
           </div>
         `).join("")}
       </div>
-      <div class="callout-note">Referência visual divertida para dimensionar seu gasto real — exercício remodela músculos e saúde metabólica, não é punição por comer.</div>
+      <div class="callout-note">Referência visual educativa — o valor em METs inclui o metabolismo basal durante o treino (gasto bruto). Exercício remodela músculos e saúde metabólica, não é punição por comer.</div>
     </div>
 
     <!-- Medidas Corporais -->
@@ -11549,12 +11724,9 @@ function resetProteinBuilder() {
 
 function renderGuiaTab() {
   const p = APP.state.profile;
-  const w = Number(p.weightKg) || 59;
-  const h = Number(p.heightCm) || 160;
-  const age = Number(p.age) || 23;
-  const bmr = Math.round(10 * w + 6.25 * h - 5 * age + 5);
-  const tdee = Math.round(bmr * 1.45);
+  const { bmr, tdee, w } = calcBmrAndTdee(p);
   const protTarget = Math.round(w * 1.62);
+  const perMealProt = Math.round(protTarget / 4);
 
   const counts = APP.state.proteinBuilder.counts || {};
   let totalProt = 0, totalFoodKcal = 0;
@@ -11574,7 +11746,7 @@ function renderGuiaTab() {
   el.innerHTML = `
     <!-- Por que estou dolorido -->
     <div class="surface section-gap">
-      <div class="t-muted" style="margin-bottom:4px;">Neurofisiologia (Mizumura & Taguchi; Sonkodi)</div>
+      <div class="t-muted" style="margin-bottom:4px;">Neurofisiologia (Mizumura & Taguchi, 2016)</div>
       <h2 style="margin-bottom:6px;">Por que o músculo fica dolorido?</h2>
       <p class="t-sec" style="margin-bottom:12px;">Ácido lático sai do sangue em 30–60 minutos. A dor tardia vem da cascata Bradicinina → NGF sensibilizando sensores mecânicos durante a reconstrução das fibras.</p>
 
@@ -11595,6 +11767,16 @@ function renderGuiaTab() {
       </div>
     </div>
 
+    <!-- Regra de Progressão Dupla & Sono -->
+    <div class="surface section-gap">
+      <div class="t-muted" style="margin-bottom:4px;">Princípios de sobrecarga e recuperação</div>
+      <h3 style="margin-bottom:8px;">Como evoluir sem se lesionar</h3>
+      <div class="stack-8">
+        <div class="callout-note"><strong>Progressão Dupla (ACSM / Plotkin 2022):</strong> só aumente +1 repetição quando completar todas as séries com técnica limpa e RIR ≥ 2. Ao bater o teto da faixa em todas as séries, avance para o próximo Nível (ex.: mãos na mesa → sofá → chão) e volte ao mínimo da faixa.</div>
+        <div class="callout-note"><strong>Sono (Nedeltcheva et al., 2010):</strong> dormir 5,5h em vez de 8,5h reduziu a perda de gordura em 55% e aumentou a perda de massa magra em 60% sob a mesma dieta. Alvo prático: 7–9 horas/noite.</div>
+      </div>
+    </div>
+
     <!-- Mitos Desmontados -->
     <div class="surface section-gap">
       <h3 style="margin-bottom:8px;">Mitos comuns vs. literatura científica</h3>
@@ -11610,13 +11792,14 @@ function renderGuiaTab() {
 
     <!-- Proteína & Energia -->
     <div class="surface section-gap">
-      <div class="t-muted">Mifflin-St Jeor + Morton et al. (2018)</div>
+      <div class="t-muted">Mifflin-St Jeor (${p.sex === 'female' ? 'Fem' : 'Masc'}) + Morton et al. (2018)</div>
       <h3 style="margin-top:2px;margin-bottom:10px;">Nutrição diária para ${w} kg</h3>
-      <div class="grid-3" style="margin-bottom:14px;">
+      <div class="grid-3" style="margin-bottom:12px;">
         <div class="metric-box"><div class="t-muted">Basal (TMB)</div><div class="num" style="font-size:15px;font-weight:700;">${bmr} kcal</div></div>
         <div class="metric-box"><div class="t-muted">Manutenção</div><div class="num" style="font-size:15px;font-weight:700;">~${tdee} kcal</div></div>
         <div class="metric-box"><div class="t-muted">Proteína alvo</div><div class="num" style="font-size:15px;font-weight:700;color:var(--accent);">${protTarget}g</div></div>
       </div>
+      <div class="callout-note" style="margin-bottom:12px;"><strong>Distribuição (Schoenfeld & Aragon, 2018):</strong> divida os ~${protTarget}g em 3–4 refeições de ~${perMealProt}–${perMealProt + 6}g (~0,4 g/kg/refeição) para maximizar a síntese proteica ao longo do dia. Atenção aos rótulos no Brasil: iogurte natural comum tem ~6,5g; apenas iogurte proteico/Skyr entrega ~15g por pote.</div>
 
       <div class="row-between" style="margin-bottom:6px;">
         <span style="font-size:13px;font-weight:600;">Montador rápido: <span class="num" style="color:var(--accent);">${totalProt.toFixed(1)}g / ${protTarget}g</span> (${totalFoodKcal} kcal)</span>
@@ -11642,11 +11825,14 @@ function renderGuiaTab() {
    TIMERS & SHEET GLOBAL DE TIMER / CORDA / SOM
    --------------------------------------------------------------------- */
 function openTimerSheet(tab = "rest") {
+  const bd = document.getElementById("sheet-backdrop");
+  const wasOpen = Boolean(APP.activeSheet && bd && bd.classList.contains("open"));
   APP.activeSheet = "timer";
   APP.timerSheetTab = tab;
+  if (!wasOpen && typeof TVNav !== "undefined") TVNav.captureBeforeSheet();
   renderTimerSheet();
-  const bd = document.getElementById("sheet-backdrop");
   if (bd) bd.classList.add("open");
+  if (!wasOpen && typeof TVNav !== "undefined") TVNav.onSheetOpen();
 }
 
 function switchTimerSheetTab(tab) {
@@ -11683,7 +11869,7 @@ function startRestTimer(seconds, label = "Descanso entre séries") {
 }
 
 function rtActionPause() {
-  if (!APP.restTimer.active) startRestTimer(30, "Descanso padrão");
+  if (!APP.restTimer.active) startRestTimer(60, "Descanso padrão 60s");
   else {
     APP.restTimer.paused = !APP.restTimer.paused;
     updateTimerDisplays();
@@ -11692,7 +11878,7 @@ function rtActionPause() {
 
 function adjustRestTimer(delta) {
   if (!APP.restTimer.active) {
-    startRestTimer(Math.max(15, 30 + delta));
+    startRestTimer(Math.max(15, 60 + delta));
     return;
   }
   APP.restTimer.doneFlash = false;
@@ -11711,9 +11897,9 @@ function stopRestTimer() {
 }
 
 function updateRopeConfig() {
-  const w = Number(document.getElementById("rope-work-in")?.value) || 30;
-  const r = Number(document.getElementById("rope-rest-in")?.value) || 30;
-  const rnd = Number(document.getElementById("rope-rounds-in")?.value) || 10;
+  const w = Number(document.getElementById("rope-work-in")?.value) || 20;
+  const r = Number(document.getElementById("rope-rest-in")?.value) || 40;
+  const rnd = Number(document.getElementById("rope-rounds-in")?.value) || 8;
   APP.ropeTimer.workSec = Math.max(5, w);
   APP.ropeTimer.restSec = Math.max(5, r);
   APP.ropeTimer.rounds = Math.max(1, rnd);
@@ -11812,7 +11998,8 @@ function renderTimerSheet() {
   const offset = circ * (1 - pct);
 
   const rope = APP.ropeTimer;
-  const ropeKcal = calcKcal(10.8, rope.totalWorkElapsedSec / 60);
+  // 2024 Adult Compendium (Herrmann et al., 2024): salto moderado iniciante (~100/min) ≈ 8,8 MET
+  const ropeKcal = calcKcal(8.8, rope.totalWorkElapsedSec / 60);
 
   body.innerHTML = `
     <div class="row-between" style="margin-bottom:12px;">
@@ -11835,27 +12022,27 @@ function renderTimerSheet() {
           </svg>
           <div>
             <div class="t-muted">${rt.doneFlash ? 'Pronto' : (rt.active ? 'Descansando' : 'Parado')}</div>
-            <div class="mono" style="font-size:32px;font-weight:700;">${formatTime(rt.active ? rt.remainingSec : 30)}</div>
+            <div class="mono" style="font-size:32px;font-weight:700;">${formatTime(rt.active ? rt.remainingSec : 60)}</div>
           </div>
         </div>
       </div>
       <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;">
-        ${[15, 20, 30, 45, 60].map(s => `<button class="btn btn-sm" onclick="startRestTimer(${s}, 'Preset ${s}s')">${s}s</button>`).join("")}
+        ${[30, 45, 60, 90, 120].map(s => `<button class="btn btn-sm" onclick="startRestTimer(${s}, 'Preset ${s}s')">${s}s</button>`).join("")}
       </div>
       <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;">
         <button class="btn btn-sm" onclick="adjustRestTimer(-15)">-15s</button>
-        <button class="btn btn-primary btn-sm" onclick="rtActionPause()">${rt.active ? (rt.paused ? 'Retomar' : 'Pausar') : 'Iniciar 30s'}</button>
+        <button class="btn btn-primary btn-sm" onclick="rtActionPause()">${rt.active ? (rt.paused ? 'Retomar' : 'Pausar') : 'Iniciar 60s'}</button>
         <button class="btn btn-sm" onclick="adjustRestTimer(15)">+15s</button>
         <button class="btn btn-sm" onclick="stopRestTimer()">Zerar</button>
       </div>
-      <div class="callout-note">Singer et al. (2024): 60–90s de pausa preservam o volume das séries seguintes.</div>
+      <div class="callout-note">Singer et al. (2024): 60–90s de pausa preservam força e volume para as séries seguintes.</div>
     ` : APP.timerSheetTab === "rope" ? `
       <div class="metric-box" style="text-align:center;margin-bottom:12px;border-color:${rope.phase === 'work' ? 'var(--muscle)' : 'var(--accent)'};">
         <div style="font-size:13px;font-weight:600;color:${rope.phase === 'work' ? 'var(--muscle)' : 'var(--accent)'};">
           ${rope.active ? (rope.phase === 'work' ? 'Pulando corda' : 'Descanso / marcha') : 'Pronto para iniciar'}
         </div>
         <div class="mono" style="font-size:40px;font-weight:700;margin:4px 0;">${formatTime(rope.remainingSec)}</div>
-        <div class="t-muted num">Round ${rope.currentRound} de ${rope.rounds} · ${ropeKcal} kcal estimadas</div>
+        <div class="t-muted num">Round ${rope.currentRound} de ${rope.rounds} · ${ropeKcal} kcal estimadas (8,8 MET)</div>
       </div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div><label class="t-muted">Pular (s)</label><input class="input num" id="rope-work-in" type="number" value="${rope.workSec}" onchange="updateRopeConfig()"></div>
@@ -12304,7 +12491,7 @@ const TVNav = {
 
   stepWorkoutExercise(delta) {
     if (!APP.workoutActive) return;
-    const day = WORKOUT_PLAN[APP.selectedDayIdx];
+    const day = getActiveWorkoutDay();
     if (!day || !day.exercises || !day.exercises.length) return;
     if (APP.cast && APP.cast.connected) {
       tvJumpExercise(APP.activeExIdx + delta);
@@ -12653,6 +12840,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+  recalculateStreakOnLog();
   updateHeaderHUD();
   LiveMirrorEngine.prearm();
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
