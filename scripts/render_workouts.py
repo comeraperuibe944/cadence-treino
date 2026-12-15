@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1920, 1080
 FPS = 20
 SR = 44100
+INITIAL_PREP_SEC = 30
 EXERCISE_TRANSITION_SEC = 60
 OUTRO_SEC = 5
 
@@ -116,7 +117,7 @@ def build_day_timeline(day, tempos):
 
     for ex_idx, ex in enumerate(exercises):
         mode = get_exercise_mode(ex)
-        prep_sec = 3 if ex_idx == 0 else EXERCISE_TRANSITION_SEC
+        prep_sec = INITIAL_PREP_SEC if ex_idx == 0 else EXERCISE_TRANSITION_SEC
         total_sets = (
             int(ex.get("rounds") or 10)
             if mode == "interval"

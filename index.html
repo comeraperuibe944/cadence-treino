@@ -3580,8 +3580,13 @@ const CadenceEngine = {
       badge = "CONCLUÍDO";
       cue = "Avançando para o próximo";
     } else if (pPhase === "prep") {
-      badge = APP.player.totalSec >= 15 ? "TROCA · 1 MIN" : "PREPARE-SE";
-      cue = APP.player.totalSec >= 15 ? "Descanse 1 min e prepare o próximo exercício" : "Iniciando automaticamente";
+      const isTransition = Boolean(APP.player && APP.player.isTransition);
+      badge = isTransition ? "TROCA · 1 MIN" : "PREPARE-SE";
+      cue = isTransition
+        ? "Descanse 1 min e prepare o próximo exercício"
+        : (APP.player && APP.player.totalSec >= 15
+            ? "Posicione-se e prepare os itens · Início automático"
+            : "Iniciando automaticamente");
       bg = "#FEF7E6";
       fg = "#B45309";
     } else if (pPhase === "rest") {
@@ -4516,6 +4521,7 @@ const APP = {
     exId: null,
     mode: "reps",
     phase: "work",
+    isTransition: false,
     setIdx: 0,
     totalSets: 3,
     side: null,
@@ -5185,6 +5191,7 @@ function syncWorkoutFromCastVideo(forceRender = false) {
   p.setIdx = seg.setIdx;
   p.totalSets = seg.totalSets;
   p.phase = seg.phase;
+  p.isTransition = Boolean(seg.isTransition);
   p.side = seg.side;
   p.repsVal = seg.repsVal || p.repsVal;
   p.totalSec = Math.max(1, Math.round(seg.end - seg.start));
@@ -9939,6 +9946,7 @@ function enterWorkPhase(ex, autoRun = true) {
   clearInterval(p.intervalId);
   p.intervalId = null;
   p.phase = "work";
+  p.isTransition = false;
   p.running = Boolean(autoRun);
 
   if (p.mode === "timed") {
@@ -9956,10 +9964,15 @@ function enterWorkPhase(ex, autoRun = true) {
   }
 }
 
+const WORKOUT_START_PREP_SEC = 30;
+const MANUAL_JUMP_PREP_SEC = 3;
+const EXERCISE_TRANSITION_SEC = 60;
+
 function initExercisePlayer(ex, opts = {}) {
   clearPlayerTimers();
   if (!ex) return;
-  const prepSec = opts.prepSec !== undefined ? opts.prepSec : 3;
+  const prepSec = opts.prepSec !== undefined ? opts.prepSec : WORKOUT_START_PREP_SEC;
+  const isTransition = Boolean(opts.isTransition);
   const autoStart = opts.autoStart !== undefined ? opts.autoStart : true;
   const mode = getExerciseMode(ex);
   const prevLog = APP.state.exerciseLogs[ex.id];
@@ -9985,11 +9998,13 @@ function initExercisePlayer(ex, opts = {}) {
 
   if (prepSec > 0) {
     p.phase = "prep";
+    p.isTransition = isTransition;
     p.totalSec = prepSec;
     p.remainingSec = prepSec;
     p.running = Boolean(autoStart);
     if (p.running) playerStartInterval();
   } else {
+    p.isTransition = false;
     enterWorkPhase(ex, Boolean(autoStart));
   }
 }
@@ -10012,6 +10027,7 @@ function saveActiveSessionSnapshot(wasInWorkout = APP.workoutActive) {
     activeExIdx: APP.activeExIdx || 0,
     setIdx: p.setIdx || 0,
     phase: p.phase || "work",
+    isTransition: Boolean(p.isTransition),
     side: p.side || null,
     repsVal: p.repsVal || 8,
     remainingSec: p.remainingSec || 0,
@@ -10056,6 +10072,9 @@ function restoreActiveWorkoutSession(opts = {}) {
   p.phase = allowedPhases.has(snap.phase) ? snap.phase : "work";
   if (Number(snap.totalSec) > 0) p.totalSec = Number(snap.totalSec);
   if (Number(snap.remainingSec) > 0) p.remainingSec = Number(snap.remainingSec);
+  p.isTransition = snap.isTransition !== undefined
+    ? Boolean(snap.isTransition)
+    : (p.phase === "prep" && p.totalSec >= EXERCISE_TRANSITION_SEC);
   p.running = Boolean(autoStart && p.phase !== "done");
   if (p.running && !(p.mode === "reps" && p.phase === "work")) {
     playerStartInterval();
@@ -10094,7 +10113,7 @@ function startActiveWorkout(exIdx = 0) {
   APP.lastProgPct = 0;
   APP.state.activeSession = null;
   const ex = getCurrentActiveExercise();
-  initExercisePlayer(ex, { prepSec: 3, autoStart: true });
+  initExercisePlayer(ex, { prepSec: WORKOUT_START_PREP_SEC, isTransition: false, autoStart: true });
   clearInterval(APP.workoutClockId);
   APP.workoutClockId = setInterval(() => {
     APP.workoutElapsedSec++;
@@ -10117,7 +10136,7 @@ function startMinProtocolWorkout() {
   APP.sessionDoneExIds = new Set();
   APP.lastProgPct = 0;
   const ex = getCurrentActiveExercise();
-  initExercisePlayer(ex, { prepSec: 3, autoStart: true });
+  initExercisePlayer(ex, { prepSec: WORKOUT_START_PREP_SEC, isTransition: false, autoStart: true });
   clearInterval(APP.workoutClockId);
   APP.workoutClockId = setInterval(() => {
     APP.workoutElapsedSec++;
@@ -10163,8 +10182,6 @@ function exitActiveWorkout() {
   renderTreinoTab();
 }
 
-const EXERCISE_TRANSITION_SEC = 60;
-
 function selectActiveExercise(idx) {
   CadenceEngine.stop();
   const day = getActiveWorkoutDay();
@@ -10172,7 +10189,7 @@ function selectActiveExercise(idx) {
   const bounded = Math.max(0, Math.min(day.exercises.length - 1, idx));
   APP.activeExIdx = bounded;
   // Salto manual usa preparo curto de 3s; a transição automática após concluir mantém 60s de recuperação
-  initExercisePlayer(day.exercises[bounded], { prepSec: 3, autoStart: true });
+  initExercisePlayer(day.exercises[bounded], { prepSec: MANUAL_JUMP_PREP_SEC, isTransition: false, autoStart: true });
   if (APP.workoutActive) saveActiveSessionSnapshot(true);
   renderTreinoTab();
 }
@@ -10212,7 +10229,7 @@ function playerReset() {
   p.running = false;
   if (p.phase === "switch") p.totalSec = 6;
   else if (p.phase === "rest") p.totalSec = p.mode === "interval" ? (ex.intervalRestSec || 40) : (ex.restSec || 60);
-  else if (p.phase === "prep") p.totalSec = p.totalSec || 3;
+  else if (p.phase === "prep") p.totalSec = p.totalSec || (p.isTransition ? EXERCISE_TRANSITION_SEC : WORKOUT_START_PREP_SEC);
   else if (p.mode === "reps") p.totalSec = Math.max(5, Math.ceil((p.repsVal * getRepCycleSec(ex.animKey)) / (CadenceEngine.speed || 1)));
   else p.totalSec = p.mode === "interval" ? (ex.workSec || 20) : (ex.durationSec || ex.reps || 30);
   p.remainingSec = p.totalSec;
@@ -10510,7 +10527,7 @@ function advanceExerciseAuto(transitionRestSec = EXERCISE_TRANSITION_SEC) {
   if (!day || !day.exercises) return;
   if (APP.activeExIdx + 1 < day.exercises.length) {
     APP.activeExIdx++;
-    initExercisePlayer(day.exercises[APP.activeExIdx], { prepSec: transitionRestSec, autoStart: true });
+    initExercisePlayer(day.exercises[APP.activeExIdx], { prepSec: transitionRestSec, isTransition: true, autoStart: true });
     if (APP.workoutActive) saveActiveSessionSnapshot(true);
     renderTreinoTab();
   } else {
@@ -10752,7 +10769,7 @@ function renderPlayerPanel() {
 
   let phaseTag = "";
   if (p.phase === "prep") {
-    phaseTag = p.totalSec >= 15 ? "Troca · Próximo exercício" : "Prepare-se";
+    phaseTag = p.isTransition ? "Troca · Próximo exercício" : "Prepare-se";
   } else if (p.mode === "interval") {
     phaseTag = p.phase === "work" ? `Round ${p.setIdx + 1}/${p.totalSets} · Pular` : `Round ${p.setIdx + 1}/${p.totalSets} · Pausa`;
   } else if (p.phase === "switch") {

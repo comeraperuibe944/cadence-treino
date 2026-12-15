@@ -1,4 +1,4 @@
-const CACHE_NAME = "cadence-pwa-v34";
+const CACHE_NAME = "cadence-pwa-v35";
 const USER_DATA_CACHE = "cadence-user-data-v1";
 const CORE_ASSETS = [
   "./",
